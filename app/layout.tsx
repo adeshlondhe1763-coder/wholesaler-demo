@@ -5,6 +5,7 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { shop } from "../lib/shop";
 import "./globals.css";
+import WhatsAppFloat from "../components/WhatsAppFloat";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Header />
           <div className="flex-1">{children}</div>
           <Footer />
+          <WhatsAppFloat />
         </CartProvider>
       </body>
     </html>
