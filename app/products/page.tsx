@@ -269,6 +269,7 @@ export default async function ProductsPage({
                         packSize={product.pack_size}
                         potency={product.potency}
                         unitPrice={activePrice}
+                        regularPrice={Number(product.regular_price)}
                       />
                     )}
                   </div>

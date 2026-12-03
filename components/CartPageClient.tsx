@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { isSaleActive, rupees } from "../lib/pricing";
 import { MAX_CART_ITEMS, useCart, type CartItem } from "./CartProvider";
 
 type Props = { whatsappNumber: string | null; showPrices: boolean };
 
-function rupees(value: number) {
-  return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-}
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 function BottleTile() {
   return (
-    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 sm:h-20 sm:w-20">
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -20,7 +20,7 @@ function BottleTile() {
         strokeWidth={1.7}
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="h-9 w-9"
+        className="h-8 w-8"
         aria-hidden="true"
       >
         <path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V3z" />
@@ -47,10 +47,10 @@ function QtyControl({
   }
 
   const btn =
-    "flex h-9 w-9 items-center justify-center text-lg text-stone-700 hover:bg-stone-100 disabled:cursor-not-allowed disabled:text-stone-300";
+    "flex h-9 w-9 items-center justify-center text-lg text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
-    <div className="inline-flex items-center overflow-hidden rounded-full border border-stone-300 bg-white">
+    <div className="inline-flex items-center overflow-hidden rounded-md bg-brand-700">
       <button
         type="button"
         className={btn}
@@ -61,7 +61,7 @@ function QtyControl({
         −
       </button>
       <input
-        className="h-9 w-12 border-x border-stone-200 text-center text-sm font-semibold text-stone-900 outline-none"
+        className="h-9 w-12 bg-white text-center text-sm font-semibold text-stone-900 outline-none"
         inputMode="numeric"
         aria-label="Quantity"
         value={draft ?? String(qty)}
@@ -117,20 +117,88 @@ function buildMessage(
 }
 
 export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
-  const { items, setQty, removeItem, clear, totalCount } = useCart();
+  const { items, setQty, removeItem, clear, updatePrices } = useCart();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const idKey = items.map((i) => String(i.id)).join(",");
+
+  // Re-check live prices and availability whenever the set of items changes
+  useEffect(() => {
+    if (!idKey) return;
+    let cancelled = false;
+    const ids = idKey.split(",");
+
+    supabase
+      .from("products")
+      .select("id, regular_price, sale_price, sale_ends_at, in_stock")
+      .in("id", ids)
+      .then(({ data, error }) => {
+        if (cancelled || error || !data) return;
+        const byId = new Map(data.map((row) => [String(row.id), row]));
+        const gone = new Set<string>();
+        const updates: {
+          id: CartItem["id"];
+          unitPrice: number;
+          regularPrice: number;
+        }[] = [];
+        let priceChanged = false;
+
+        for (const item of items) {
+          const row = byId.get(String(item.id));
+          if (!row || row.in_stock === false) {
+            gone.add(String(item.id));
+            continue;
+          }
+          const regularPrice = Number(row.regular_price);
+          const unitPrice = isSaleActive(row.sale_price, row.sale_ends_at)
+            ? Number(row.sale_price)
+            : regularPrice;
+          if (unitPrice !== item.unitPrice) priceChanged = true;
+          if (
+            unitPrice !== item.unitPrice ||
+            regularPrice !== item.regularPrice
+          ) {
+            updates.push({ id: item.id, unitPrice, regularPrice });
+          }
+        }
+
+        setUnavailable(gone);
+        if (updates.length > 0) updatePrices(updates);
+        setNotice(
+          priceChanged ? "Some prices were updated to today’s prices." : null,
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idKey, updatePrices]);
+
+  const available = items.filter((i) => !unavailable.has(String(i.id)));
+  const units = available.reduce((s, i) => s + i.qty, 0);
+  const total = r2(available.reduce((s, i) => s + i.unitPrice * i.qty, 0));
+  const regularTotal = r2(
+    available.reduce(
+      (s, i) => s + Math.max(i.regularPrice, i.unitPrice) * i.qty,
+      0,
+    ),
+  );
+  const saved = r2(Math.max(0, regularTotal - total));
 
   const number = (whatsappNumber ?? "").replace(/\D/g, "");
-  const total = items.reduce((sum, it) => sum + it.unitPrice * it.qty, 0);
   const nameOk = name.trim().length > 0;
   const phoneDigits = phone.replace(/\D/g, "");
   const phoneOk = phoneDigits.length >= 10 && phoneDigits.length <= 15;
-  const canSend = items.length > 0 && nameOk && phoneOk && number.length > 0;
+  const canSend =
+    available.length > 0 && nameOk && phoneOk && number.length > 0;
 
   function send() {
     if (!canSend) return;
-    const text = buildMessage(items, name, phone, showPrices, total);
+    const text = buildMessage(available, name, phone, showPrices, total);
     window.open(
       `https://wa.me/${number}?text=${encodeURIComponent(text)}`,
       "_blank",
@@ -144,7 +212,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   if (items.length === 0) {
     return (
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand-50 text-brand-700">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -167,7 +235,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
         </p>
         <Link
           href="/products"
-          className="mt-6 inline-block rounded-full bg-emerald-700 px-7 py-3 text-sm font-semibold text-white hover:bg-emerald-800"
+          className="mt-6 inline-block rounded-full bg-brand-700 px-7 py-3 text-sm font-semibold text-white hover:bg-brand-800"
         >
           Browse medicines
         </Link>
@@ -176,90 +244,132 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold text-stone-900">Your cart</h1>
-          <p className="mt-1 text-sm text-stone-600">
-            {items.length} {items.length === 1 ? "medicine" : "medicines"},{" "}
-            {totalCount} {totalCount === 1 ? "unit" : "units"} in total
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm("Remove everything from your cart?")) clear();
-          }}
-          className="text-sm font-medium text-stone-500 underline hover:text-rose-700"
-        >
-          Clear cart
-        </button>
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-900">
+        Prices shown are today’s prices. We confirm availability and delivery
+        with you on WhatsApp.
       </div>
+      {notice && (
+        <div
+          className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          role="status"
+        >
+          {notice}
+        </div>
+      )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
+      <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
         <div className="space-y-6">
-          <ul className="space-y-3">
-            {items.map((it) => {
-              const details = [it.potency, it.packSize]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <li
-                  key={it.id}
-                  className="rounded-2xl border border-stone-200 bg-white p-4"
-                >
-                  <div className="flex gap-4">
-                    <BottleTile />
-                    <div className="min-w-0 flex-1">
-                      {it.brand && (
-                        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                          {it.brand}
-                        </p>
-                      )}
-                      <h2 className="font-semibold leading-snug text-stone-900">
-                        {it.name}
-                      </h2>
-                      {details && (
-                        <p className="mt-0.5 text-sm text-stone-500">
-                          {details}
-                        </p>
-                      )}
-                      {showPrices && (
-                        <p className="mt-1 text-sm text-stone-600">
-                          {rupees(it.unitPrice)} each
-                        </p>
-                      )}
+          <section className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+            <div className="flex items-center justify-between bg-brand-50 px-4 py-3">
+              <h1 className="font-semibold text-stone-900">
+                Total {items.length} {items.length === 1 ? "item" : "items"}
+              </h1>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Remove everything from your cart?"))
+                    clear();
+                }}
+                className="text-sm font-medium text-brand-700 hover:underline"
+              >
+                Remove all items
+              </button>
+            </div>
+
+            <ul className="divide-y divide-stone-100">
+              {items.map((it) => {
+                const gone = unavailable.has(String(it.id));
+                const details = [it.potency, it.packSize]
+                  .filter(Boolean)
+                  .join(" · ");
+                const off =
+                  it.regularPrice > it.unitPrice
+                    ? Math.round((1 - it.unitPrice / it.regularPrice) * 100)
+                    : 0;
+                return (
+                  <li
+                    key={it.id}
+                    className={`p-4 ${gone ? "bg-stone-50" : ""}`}
+                  >
+                    <div className="flex gap-4">
+                      <div className={gone ? "opacity-50" : ""}>
+                        <BottleTile />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        {it.brand && (
+                          <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
+                            {it.brand}
+                          </p>
+                        )}
+                        <h2 className="font-semibold leading-snug text-stone-900">
+                          {it.name}
+                        </h2>
+                        {details && (
+                          <p className="mt-0.5 text-sm text-stone-500">
+                            {details}
+                          </p>
+                        )}
+
+                        {gone ? (
+                          <p className="mt-2 text-sm font-medium text-rose-700">
+                            No longer available. This item is left out of your
+                            order.
+                          </p>
+                        ) : (
+                          showPrices && (
+                            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              {off > 0 && (
+                                <span className="text-sm text-stone-400 line-through">
+                                  {rupees(it.regularPrice)}
+                                </span>
+                              )}
+                              <span className="font-semibold text-stone-900">
+                                {rupees(it.unitPrice)}
+                              </span>
+                              {off > 0 && (
+                                <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                                  {off}% OFF
+                                </span>
+                              )}
+                            </p>
+                          )
+                        )}
+                      </div>
                     </div>
-                    {showPrices && (
-                      <p className="hidden shrink-0 text-lg font-semibold text-stone-900 sm:block">
-                        {rupees(it.unitPrice * it.qty)}
-                      </p>
-                    )}
-                  </div>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-3">
-                    <QtyControl
-                      qty={it.qty}
-                      onChange={(n) => setQty(it.id, n)}
-                    />
-                    <div className="flex items-center gap-4">
-                      {showPrices && (
-                        <p className="font-semibold text-stone-900 sm:hidden">
-                          {rupees(it.unitPrice * it.qty)}
-                        </p>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      {gone ? (
+                        <span />
+                      ) : (
+                        <QtyControl
+                          qty={it.qty}
+                          onChange={(n) => setQty(it.id, n)}
+                        />
                       )}
-                      <button
-                        type="button"
-                        onClick={() => removeItem(it.id)}
-                        className="text-sm font-medium text-stone-500 hover:text-rose-700"
-                      >
-                        Remove
-                      </button>
+                      <div className="flex items-center gap-5">
+                        {!gone && showPrices && (
+                          <p className="text-sm text-stone-600">
+                            Sub total:{" "}
+                            <span className="font-semibold text-stone-900">
+                              {rupees(r2(it.unitPrice * it.qty))}
+                            </span>
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeItem(it.id)}
+                          className="text-sm font-medium text-rose-700 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
 
           {items.length >= MAX_CART_ITEMS && (
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -268,7 +378,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
             </p>
           )}
 
-          <section className="rounded-2xl border border-stone-200 bg-white p-5">
+          <section className="rounded-xl border border-stone-200 bg-white p-5">
             <h2 className="font-semibold text-stone-900">Your details</h2>
             <p className="mt-1 text-sm text-stone-500">
               So we know who to reply to on WhatsApp.
@@ -299,65 +409,94 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           </section>
         </div>
 
-        <aside className="rounded-2xl border border-stone-200 bg-white p-5 lg:sticky lg:top-24">
-          <h2 className="font-semibold text-stone-900">Order summary</h2>
-          <dl className="mt-4 space-y-2 text-sm">
+        <aside className="overflow-hidden rounded-xl border border-stone-200 bg-white lg:sticky lg:top-40">
+          <h2 className="bg-brand-50 px-4 py-3 font-semibold text-stone-900">
+            Payment details
+          </h2>
+          <dl className="space-y-3 px-4 py-4 text-sm">
             <div className="flex justify-between text-stone-600">
-              <dt>Medicines</dt>
-              <dd>{items.length}</dd>
-            </div>
-            <div className="flex justify-between text-stone-600">
-              <dt>Units</dt>
-              <dd>{totalCount}</dd>
+              <dt>
+                Items ({units} {units === 1 ? "unit" : "units"})
+              </dt>
+              <dd>{available.length}</dd>
             </div>
             {showPrices && (
-              <div className="flex items-baseline justify-between border-t border-stone-100 pt-3">
-                <dt className="font-semibold text-stone-900">
-                  Estimated total
-                </dt>
-                <dd className="text-xl font-semibold text-stone-900">
-                  {rupees(total)}
-                </dd>
-              </div>
+              <>
+                <div className="flex justify-between text-stone-700">
+                  <dt>Total at regular price</dt>
+                  <dd>{rupees(regularTotal)}</dd>
+                </div>
+                {saved > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <dt>Item discount</dt>
+                    <dd>− {rupees(saved)}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between text-stone-700">
+                  <dt>Delivery</dt>
+                  <dd className="text-right">Confirmed on WhatsApp</dd>
+                </div>
+              </>
             )}
           </dl>
 
-          <button
-            type="button"
-            onClick={send}
-            disabled={!canSend}
-            className="mt-5 w-full rounded-full bg-[#25D366] px-6 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Send order on WhatsApp
-          </button>
-
-          {!number && (
-            <p className="mt-3 text-xs text-rose-700">
-              Ordering is temporarily unavailable. Please contact the shop
-              directly.
-            </p>
-          )}
-          {number && !canSend && (
-            <p className="mt-3 text-xs text-stone-500">
-              {!nameOk
-                ? "Enter your name"
-                : !phoneOk
-                  ? "Enter a valid phone number"
-                  : ""}{" "}
-              to send your order.
-            </p>
+          {showPrices && saved > 0 && (
+            <div className="flex justify-between bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+              <span>You saved</span>
+              <span>{rupees(saved)}</span>
+            </div>
           )}
 
-          <p className="mt-4 text-xs leading-relaxed text-stone-500">
-            No payment is taken on this website. We confirm availability, price
-            and delivery with you on WhatsApp.
-          </p>
-          <Link
-            href="/products"
-            className="mt-4 inline-block text-sm font-medium text-emerald-800 underline"
-          >
-            Continue shopping
-          </Link>
+          {showPrices && (
+            <div className="flex items-baseline justify-between border-t border-stone-100 px-4 py-4">
+              <span className="font-semibold text-stone-900">
+                Estimated total
+              </span>
+              <span className="text-xl font-semibold text-stone-900">
+                {rupees(total)}
+              </span>
+            </div>
+          )}
+
+          <div className="px-4 pb-4">
+            <button
+              type="button"
+              onClick={send}
+              disabled={!canSend}
+              className="w-full rounded-md bg-[#25D366] px-6 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Send order on WhatsApp
+            </button>
+
+            {!number && (
+              <p className="mt-3 text-xs text-rose-700">
+                Ordering is temporarily unavailable. Please contact the shop
+                directly.
+              </p>
+            )}
+            {number && !canSend && (
+              <p className="mt-3 text-xs text-stone-500">
+                {available.length === 0
+                  ? "Add an available item to place an order."
+                  : !nameOk
+                    ? "Enter your name to send your order."
+                    : !phoneOk
+                      ? "Enter a valid phone number to send your order."
+                      : ""}
+              </p>
+            )}
+
+            <p className="mt-4 text-xs leading-relaxed text-stone-500">
+              No payment is taken on this website. Totals are estimates and the
+              final price is confirmed with you on WhatsApp.
+            </p>
+            <Link
+              href="/products"
+              className="mt-3 inline-block text-sm font-medium text-brand-700 underline"
+            >
+              Continue shopping
+            </Link>
+          </div>
         </aside>
       </div>
     </main>

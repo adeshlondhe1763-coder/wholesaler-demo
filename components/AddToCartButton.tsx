@@ -10,6 +10,7 @@ type AddToCartButtonProps = {
   packSize: string | null;
   potency: string | null;
   unitPrice: number;
+  regularPrice: number;
 };
 
 export default function AddToCartButton({
@@ -19,6 +20,7 @@ export default function AddToCartButton({
   packSize,
   potency,
   unitPrice,
+  regularPrice,
 }: AddToCartButtonProps) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
@@ -31,7 +33,7 @@ export default function AddToCartButton({
   }, []);
 
   function handleClick() {
-    addItem({ id, name, brand, packSize, potency, unitPrice });
+    addItem({ id, name, brand, packSize, potency, unitPrice, regularPrice });
     setAdded(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setAdded(false), 1200);

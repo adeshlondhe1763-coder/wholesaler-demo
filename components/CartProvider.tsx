@@ -18,10 +18,17 @@ export type CartItem = {
   packSize: string | null;
   potency: string | null;
   unitPrice: number;
+  regularPrice: number;
   qty: number;
 };
 
 type NewCartItem = Omit<CartItem, "qty">;
+type SavedItem = Omit<CartItem, "regularPrice"> & { regularPrice?: number };
+type PriceUpdate = {
+  id: CartItem["id"];
+  unitPrice: number;
+  regularPrice: number;
+};
 
 type CartContextValue = {
   items: CartItem[];
@@ -29,6 +36,7 @@ type CartContextValue = {
   setQty: (id: CartItem["id"], qty: number) => void;
   removeItem: (id: CartItem["id"]) => void;
   clear: () => void;
+  updatePrices: (updates: PriceUpdate[]) => void;
   totalCount: number;
 };
 
@@ -36,7 +44,7 @@ const storageKey = "shopping-cart";
 const CartContext = createContext<CartContextValue | null>(null);
 export const MAX_CART_ITEMS = 30;
 
-function isCartItem(value: unknown): value is CartItem {
+function isSavedItem(value: unknown): value is SavedItem {
   if (typeof value !== "object" || value === null) return false;
 
   const item = value as Record<string, unknown>;
@@ -47,6 +55,8 @@ function isCartItem(value: unknown): value is CartItem {
     (typeof item.packSize === "string" || item.packSize === null) &&
     (typeof item.potency === "string" || item.potency === null) &&
     typeof item.unitPrice === "number" &&
+    (item.regularPrice === undefined ||
+      typeof item.regularPrice === "number") &&
     typeof item.qty === "number" &&
     Number.isInteger(item.qty) &&
     item.qty > 0
@@ -67,7 +77,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (savedCart) {
           const parsed: unknown = JSON.parse(savedCart);
           if (Array.isArray(parsed)) {
-            savedItems = parsed.filter(isCartItem);
+            savedItems = parsed.filter(isSavedItem).map((item) => ({
+              ...item,
+              regularPrice: item.regularPrice ?? item.unitPrice,
+            }));
           }
         }
       } catch {
@@ -133,10 +146,34 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clear = useCallback(() => setItems([]), []);
 
+  const updatePrices = useCallback((updates: PriceUpdate[]) => {
+    if (updates.length === 0) return;
+    setItems((currentItems) =>
+      currentItems.map((item) => {
+        const update = updates.find((u) => u.id === item.id);
+        return update
+          ? {
+              ...item,
+              unitPrice: update.unitPrice,
+              regularPrice: update.regularPrice,
+            }
+          : item;
+      }),
+    );
+  }, []);
+
   const totalCount = items.reduce((total, item) => total + item.qty, 0);
   const value = useMemo(
-    () => ({ items, addItem, setQty, removeItem, clear, totalCount }),
-    [items, addItem, setQty, removeItem, clear, totalCount],
+    () => ({
+      items,
+      addItem,
+      setQty,
+      removeItem,
+      clear,
+      updatePrices,
+      totalCount,
+    }),
+    [items, addItem, setQty, removeItem, clear, updatePrices, totalCount],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
@@ -175,6 +212,37 @@ export function CartLink() {
       <span className="hidden sm:inline">Cart</span>
       {totalCount > 0 && (
         <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-semibold text-emerald-800">
+          {totalCount}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+export function CartIconLink() {
+  const { totalCount } = useCart();
+
+  return (
+    <Link
+      aria-label={`Cart, ${totalCount} items`}
+      className="relative rounded-full p-2 text-white hover:bg-white/15"
+      href="/cart"
+    >
+      <svg
+        aria-hidden="true"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+        viewBox="0 0 24 24"
+      >
+        <path d="M5 8h14l1 13H4L5 8Z" />
+        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+      </svg>
+      {totalCount > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-semibold text-brand-800">
           {totalCount}
         </span>
       )}
