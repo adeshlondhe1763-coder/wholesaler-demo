@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
 
 type AddToCartButtonProps = {
@@ -20,14 +21,34 @@ export default function AddToCartButton({
   unitPrice,
 }: AddToCartButtonProps) {
   const { addItem } = useCart();
+  const [added, setAdded] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  function handleClick() {
+    addItem({ id, name, brand, packSize, potency, unitPrice });
+    setAdded(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setAdded(false), 1200);
+  }
 
   return (
     <button
-      className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700"
-      onClick={() => addItem({ id, name, brand, packSize, potency, unitPrice })}
+      className={`w-full rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+        added
+          ? "bg-emerald-100 text-emerald-900"
+          : "bg-emerald-700 text-white hover:bg-emerald-800"
+      }`}
+      onClick={handleClick}
+      aria-live="polite"
       type="button"
     >
-      Add
+      {added ? "Added ✓" : "Add to cart"}
     </button>
   );
 }
