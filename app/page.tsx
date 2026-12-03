@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import AddToCartButton from "../components/AddToCartButton";
 
 export const instant = false;
 
@@ -144,12 +145,15 @@ export default async function Home({
               <th className="px-4 py-3 text-right" scope="col">
                 Price
               </th>
+              <th className="px-4 py-3" scope="col">
+                Cart
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 text-zinc-800">
             {products.length === 0 ? (
               <tr>
-                <td className="px-4 py-8 text-center text-zinc-500" colSpan={6}>
+                <td className="px-4 py-8 text-center text-zinc-500" colSpan={7}>
                   No products found
                 </td>
               </tr>
@@ -159,6 +163,9 @@ export default async function Home({
                   product.sale_price,
                   product.sale_ends_at,
                 );
+                const activePrice = isOnSale
+                  ? product.sale_price
+                  : product.regular_price;
 
                 return (
                   <tr key={product.id}>
@@ -192,6 +199,26 @@ export default async function Home({
                       )}
                       {product.in_stock === false && (
                         <span className="ml-2 text-zinc-500">Out of stock</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {product.in_stock === false ? (
+                        <button
+                          className="cursor-not-allowed rounded-md bg-zinc-200 px-3 py-2 text-sm text-zinc-500"
+                          disabled
+                          type="button"
+                        >
+                          Out of stock
+                        </button>
+                      ) : (
+                        <AddToCartButton
+                          id={product.id}
+                          name={product.name}
+                          brand={product.brand}
+                          packSize={product.pack_size}
+                          potency={product.potency}
+                          unitPrice={activePrice}
+                        />
                       )}
                     </td>
                   </tr>

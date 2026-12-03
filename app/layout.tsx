@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { CartLink, CartProvider } from "../components/CartProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -23,7 +24,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <CartProvider>
+          <header className="border-b border-zinc-200 bg-white px-4 py-4 sm:px-6 lg:px-8">
+            <div className="mx-auto flex max-w-6xl justify-end">
+              <CartLink />
+            </div>
+          </header>
+          {children}
+        </CartProvider>
+      </body>
     </html>
   );
 }
