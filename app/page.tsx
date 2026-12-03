@@ -143,7 +143,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto -mt-8 max-w-6xl px-4 sm:px-6">
+      <section className="relative z-10 mx-auto -mt-8 max-w-6xl px-4 sm:px-6">
         <div className="grid gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
           {trust.map((t) => (
             <div key={t.title} className="flex gap-3">

@@ -51,7 +51,7 @@ export default function Footer() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-emerald-800 px-4 py-5 text-center text-xs text-emerald-300">
+      <div className="border-t border-emerald-800 px-4 pb-20 pt-5 text-center text-xs text-emerald-300 sm:pb-5">
         Information on this website is for general awareness and is not a
         substitute for medical advice. Please consult a registered practitioner
         before using any medicine.
