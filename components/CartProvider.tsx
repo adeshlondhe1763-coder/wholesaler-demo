@@ -155,10 +155,29 @@ export function CartLink() {
 
   return (
     <Link
-      className="font-medium text-zinc-700 hover:text-zinc-950"
+      aria-label={`Cart, ${totalCount} items`}
+      className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
       href="/cart"
     >
-      Cart ({totalCount})
+      <svg
+        aria-hidden="true"
+        className="h-5 w-5 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+        viewBox="0 0 24 24"
+      >
+        <path d="M5 8h14l1 13H4L5 8Z" />
+        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+      </svg>
+      <span className="hidden sm:inline">Cart</span>
+      {totalCount > 0 && (
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-semibold text-emerald-800">
+          {totalCount}
+        </span>
+      )}
     </Link>
   );
 }
