@@ -57,10 +57,16 @@ export default async function Home({
     { data: products, error: productsError, count },
     { data: brands, error: brandsError },
     { data: categories, error: categoriesError },
+    { data: settings, error: settingsError },
   ] = await Promise.all([
     productsQuery.range(start, start + pageSize - 1),
     supabase.from("product_brands").select("brand").order("brand"),
     supabase.from("product_categories").select("category").order("category"),
+    supabase
+      .from("settings")
+      .select("show_prices, sale_banner, sale_banner_on")
+      .eq("id", 1)
+      .single(),
   ]);
 
   if (productsError) {
@@ -74,12 +80,20 @@ export default async function Home({
       `Unable to load product categories: ${categoriesError.message}`,
     );
   }
+  if (settingsError) {
+    throw new Error(`Unable to load settings: ${settingsError.message}`);
+  }
 
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
   const filters = { q, brand, category };
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:px-8">
+      {settings.sale_banner_on && settings.sale_banner?.trim() && (
+        <div className="mb-6 rounded-lg bg-amber-100 px-4 py-3 text-center font-medium text-amber-900">
+          {settings.sale_banner}
+        </div>
+      )}
       <h1 className="mb-6 text-2xl font-semibold text-zinc-900">Products</h1>
       <form
         className="mb-6 flex flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-4 sm:flex-row"
@@ -142,9 +156,11 @@ export default async function Home({
               <th className="px-4 py-3" scope="col">
                 Potency
               </th>
-              <th className="px-4 py-3 text-right" scope="col">
-                Price
-              </th>
+              {settings.show_prices && (
+                <th className="px-4 py-3 text-right" scope="col">
+                  Price
+                </th>
+              )}
               <th className="px-4 py-3" scope="col">
                 Cart
               </th>
@@ -153,7 +169,10 @@ export default async function Home({
           <tbody className="divide-y divide-zinc-100 text-zinc-800">
             {products.length === 0 ? (
               <tr>
-                <td className="px-4 py-8 text-center text-zinc-500" colSpan={7}>
+                <td
+                  className="px-4 py-8 text-center text-zinc-500"
+                  colSpan={settings.show_prices ? 7 : 6}
+                >
                   No products found
                 </td>
               </tr>
@@ -184,23 +203,27 @@ export default async function Home({
                     <td className="whitespace-nowrap px-4 py-3">
                       {product.potency}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      {isOnSale ? (
-                        <>
-                          <span className="mr-2 text-zinc-500 line-through">
-                            ₹{product.regular_price}
+                    {settings.show_prices && (
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        {isOnSale ? (
+                          <>
+                            <span className="mr-2 text-zinc-500 line-through">
+                              ₹{product.regular_price}
+                            </span>
+                            <span className="font-medium text-rose-700">
+                              ₹{product.sale_price}
+                            </span>
+                          </>
+                        ) : (
+                          <>₹{product.regular_price}</>
+                        )}
+                        {product.in_stock === false && (
+                          <span className="ml-2 text-zinc-500">
+                            Out of stock
                           </span>
-                          <span className="font-medium text-rose-700">
-                            ₹{product.sale_price}
-                          </span>
-                        </>
-                      ) : (
-                        <>₹{product.regular_price}</>
-                      )}
-                      {product.in_stock === false && (
-                        <span className="ml-2 text-zinc-500">Out of stock</span>
-                      )}
-                    </td>
+                        )}
+                      </td>
+                    )}
                     <td className="whitespace-nowrap px-4 py-3">
                       {product.in_stock === false ? (
                         <button
