@@ -242,7 +242,7 @@ export function CartIconLink() {
         <path d="M9 8V6a3 3 0 0 1 6 0v2" />
       </svg>
       {totalCount > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-semibold text-brand-800">
+        <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold-400 px-1 text-xs font-semibold text-stone-900">
           {totalCount}
         </span>
       )}

@@ -77,7 +77,7 @@ export default function ProductCard({
             <p className="mb-3 flex flex-wrap items-baseline gap-x-2">
               {onSale ? (
                 <>
-                  <span className="text-lg font-semibold text-brand-800">
+                  <span className="text-lg font-semibold text-coral-600">
                     {rupees(product.sale_price as number)}
                   </span>
                   <span className="text-sm text-stone-400 line-through">

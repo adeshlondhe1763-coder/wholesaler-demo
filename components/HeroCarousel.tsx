@@ -43,7 +43,7 @@ function Primary({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="rounded-full bg-white px-7 py-3 text-sm font-semibold text-brand-900 shadow-lg hover:bg-brand-50"
+      className="rounded-full bg-gold-400 px-7 py-3 text-sm font-semibold text-stone-900 shadow-lg hover:bg-gold-500"
     >
       {children}
     </Link>
@@ -155,7 +155,7 @@ export default function HeroCarousel({
           {
             key: "offers",
             label: "Special offers",
-            bg: "bg-linear-to-br from-brand-900 via-brand-800 to-accent-700",
+            bg: "bg-linear-to-br from-coral-700 via-coral-600 to-amber-500",
             body: (
               <>
                 <Eyebrow>Limited-time offers</Eyebrow>
@@ -220,7 +220,7 @@ export default function HeroCarousel({
     {
       key: "order",
       label: "How to order",
-      bg: "bg-linear-to-br from-accent-700 via-brand-700 to-brand-900",
+      bg: "bg-linear-to-br from-indigo-900 via-indigo-800 to-teal-700",
       body: (
         <>
           <Eyebrow>Easy ordering</Eyebrow>

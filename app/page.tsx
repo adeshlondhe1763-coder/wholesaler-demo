@@ -104,21 +104,25 @@ export default async function HomePage() {
   const trust = [
     {
       icon: <PackageIcon />,
+      tint: "bg-amber-100 text-amber-700",
       title: "Wholesale and retail",
       text: "Supplies for doctors, medical retailers and families.",
     },
     {
       icon: <ChatIcon />,
+      tint: "bg-brand-100 text-brand-700",
       title: "Order on WhatsApp",
       text: "Send your cart in one tap and confirm in chat.",
     },
     {
       icon: <LeafIcon />,
+      tint: "bg-indigo-100 text-indigo-700",
       title: "Brands we stock",
       text: `${brandList.slice(0, 5).join(", ")}.`,
     },
     {
       icon: <ShieldIcon />,
+      tint: "bg-rose-100 text-rose-700",
       title: "Clinic on site",
       text: "Consult our doctor at the same address.",
     },
@@ -139,7 +143,7 @@ export default async function HomePage() {
       <section className="grid gap-6 rounded-2xl border border-stone-200 bg-white p-6 sm:grid-cols-2 lg:grid-cols-4">
         {trust.map((t) => (
           <div key={t.title} className="flex gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-full ${t.tint}">
               {t.icon}
             </div>
             <div>
@@ -151,13 +155,17 @@ export default async function HomePage() {
       </section>
 
       {showSale && (
-        <section id="offers" className="scroll-mt-40">
+        <section
+          id="offers"
+          className="scroll-mt-40 rounded-3xl border border-cream-200 bg-cream-100 p-6 sm:p-8"
+        >
           <SectionHeading
             eyebrow="Limited-time offers"
+            eyebrowClass="text-coral-600"
             title="Today’s special offers"
             subtitle="Discounted medicines. Prices return to normal when an offer ends."
-            href="/products"
-            linkLabel="Browse all medicines"
+            href="/products?view=sale"
+            linkLabel="See all offers"
           />
           <div className="mt-6">
             <ScrollRow label="offers">
@@ -204,8 +212,8 @@ export default async function HomePage() {
           eyebrow="Just added"
           title="Recently added medicines"
           subtitle="The latest additions to our range."
-          href="/products"
-          linkLabel="See the full range"
+          href="/products?view=new"
+          linkLabel="See all new arrivals"
         />
         <div className="mt-6">
           <ScrollRow label="new medicines">

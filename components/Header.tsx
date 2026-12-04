@@ -9,10 +9,6 @@ import { shop } from "../lib/shop";
 const nav = [
   { href: "/", label: "Home" },
   { href: "/products", label: "All medicines" },
-  ...shop.categories.map((c) => ({
-    href: `/products?category=${encodeURIComponent(c)}`,
-    label: c,
-  })),
   { href: "/reviews", label: "Reviews" },
   { href: "/contact", label: "Contact" },
 ];

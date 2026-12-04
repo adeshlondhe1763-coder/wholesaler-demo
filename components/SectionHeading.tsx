@@ -2,12 +2,14 @@ import Link from "next/link";
 
 export default function SectionHeading({
   eyebrow,
+  eyebrowClass = "text-gold-600",
   title,
   subtitle,
   href,
   linkLabel = "View all",
 }: {
   eyebrow?: string;
+  eyebrowClass?: string;
   title: string;
   subtitle?: string;
   href?: string;
@@ -17,7 +19,9 @@ export default function SectionHeading({
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         {eyebrow && (
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">
+          <p
+            className={`text-xs font-semibold uppercase tracking-[0.2em] ${eyebrowClass}`}
+          >
             {eyebrow}
           </p>
         )}
