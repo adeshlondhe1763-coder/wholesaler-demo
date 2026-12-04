@@ -41,7 +41,7 @@ export default function AddToCartButton({
 
   return (
     <button
-      className={`w-full rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+      className={`w-full rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
         added
           ? "bg-emerald-100 text-emerald-900"
           : "bg-emerald-700 text-white hover:bg-emerald-800"

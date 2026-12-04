@@ -181,6 +181,12 @@ function ProductsManager() {
               Sales
             </Link>
             <Link
+              className="font-medium text-zinc-700 hover:text-zinc-950"
+              href="/admin/reviews"
+            >
+              Reviews
+            </Link>
+            <Link
               className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
               href="/admin/products/new"
             >

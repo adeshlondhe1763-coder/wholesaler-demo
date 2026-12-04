@@ -3,6 +3,10 @@ import { supabase } from "../lib/supabase";
 import { shop } from "../lib/shop";
 import { isSaleActive } from "../lib/pricing";
 import ProductCard, { type ProductCardData } from "../components/ProductCard";
+import HeroCarousel from "../components/HeroCarousel";
+import ScrollRow from "../components/ScrollRow";
+import SectionHeading from "../components/SectionHeading";
+import Reveal from "../components/Reveal";
 import {
   ChatIcon,
   LeafIcon,
@@ -43,59 +47,6 @@ const areas = [
     text: "Homeopathic options for everyday aches, strains and stiffness.",
   },
 ];
-
-const steps = [
-  {
-    title: "Browse and add",
-    text: "Search our range by name, brand or category and add items to your cart.",
-  },
-  {
-    title: "Send on WhatsApp",
-    text: "Send your cart to us in one tap. No payment on the website.",
-  },
-  {
-    title: "We confirm",
-    text: "We confirm availability, price and delivery with you in the chat.",
-  },
-];
-
-function ProductRow({
-  id,
-  title,
-  href,
-  products,
-  showPrices,
-}: {
-  id?: string;
-  title: string;
-  href: string;
-  products: ProductCardData[];
-  showPrices: boolean;
-}) {
-  if (products.length === 0) return null;
-  return (
-    <section id={id} className="scroll-mt-40">
-      <div className="flex items-end justify-between gap-4">
-        <h2 className="text-xl font-semibold text-stone-900 sm:text-2xl">
-          {title}
-        </h2>
-        <Link
-          href={href}
-          className="text-sm font-semibold text-brand-700 hover:underline"
-        >
-          View all
-        </Link>
-      </div>
-      <ul className="mt-4 flex snap-x gap-3 overflow-x-auto pb-3">
-        {products.map((p) => (
-          <li key={p.id} className="w-44 shrink-0 snap-start sm:w-52">
-            <ProductCard product={p} showPrices={showPrices} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 export default async function HomePage() {
   const [saleRes, newRes, brandRes, settingsRes] = await Promise.all([
@@ -148,9 +99,7 @@ export default async function HomePage() {
     0,
   );
   const showSale = showPrices && saleProducts.length > 0;
-  const brandText = (brands.length ? brands : shop.brands)
-    .slice(0, 5)
-    .join(", ");
+  const brandList = brands.length ? brands : shop.brands;
 
   const trust = [
     {
@@ -161,9 +110,13 @@ export default async function HomePage() {
     {
       icon: <ChatIcon />,
       title: "Order on WhatsApp",
-      text: "Send your cart in one tap and confirm details in chat.",
+      text: "Send your cart in one tap and confirm in chat.",
     },
-    { icon: <LeafIcon />, title: "Trusted brands", text: `${brandText}.` },
+    {
+      icon: <LeafIcon />,
+      title: "Brands we stock",
+      text: `${brandList.slice(0, 5).join(", ")}.`,
+    },
     {
       icon: <ShieldIcon />,
       title: "Clinic on site",
@@ -172,167 +125,154 @@ export default async function HomePage() {
   ];
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-4 py-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-7xl flex-col gap-14 px-4 py-6 sm:px-6">
+      <h1 className="sr-only">{shop.name}</h1>
+
       {settings.sale_banner_on && settings.sale_banner?.trim() && (
-        <div className="rounded-xl bg-amber-100 px-4 py-3 text-center font-medium text-amber-900">
+        <div className="rounded-xl bg-amber-100 px-4 py-3 text-center text-sm font-medium text-amber-900">
           {settings.sale_banner}
         </div>
       )}
 
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-900 via-brand-800 to-accent-700 text-white">
-        {shop.heroImage && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={shop.heroImage}
-              alt={`${shop.name} storefront`}
-              fetchPriority="high"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-            <div className="absolute inset-0 bg-brand-900/70 md:bg-gradient-to-r md:from-brand-900/90 md:via-brand-900/70 md:to-brand-900/10" />
-          </>
-        )}
-        <div className="relative max-w-2xl px-6 py-14 sm:px-12 sm:py-20">
-          <p className="inline-block rounded-full bg-white/15 px-4 py-1 text-xs font-medium uppercase tracking-widest">
-            {shop.name}
-          </p>
-          <h1 className="mt-4 text-3xl font-semibold leading-tight sm:text-5xl">
-            {showSale && maxOff > 0
-              ? `Up to ${maxOff}% off on selected medicines`
-              : "Homeopathic medicines for every need"}
-          </h1>
-          <p className="mt-4 max-w-xl text-base text-emerald-50 sm:text-lg">
-            {shop.tagline}
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link
-              href={showSale ? "#on-sale" : "/products"}
-              className="rounded-full bg-white px-7 py-3 text-sm font-semibold text-brand-800 shadow hover:bg-brand-50"
-            >
-              {showSale ? "See sale items" : "Browse medicines"}
-            </Link>
-            <Link
-              href="/contact"
-              className="rounded-full border border-white/50 px-7 py-3 text-sm font-semibold text-white hover:bg-white/10"
-            >
-              Visit our clinic
-            </Link>
-          </div>
-        </div>
-      </section>
+      <HeroCarousel maxOff={showSale ? maxOff : 0} brands={brandList} />
 
-      <section className="grid gap-4 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-6 rounded-2xl border border-stone-200 bg-white p-6 sm:grid-cols-2 lg:grid-cols-4">
         {trust.map((t) => (
           <div key={t.title} className="flex gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
               {t.icon}
             </div>
             <div>
-              <p className="text-sm font-semibold">{t.title}</p>
+              <p className="text-sm font-semibold text-stone-900">{t.title}</p>
               <p className="mt-0.5 text-xs text-stone-600">{t.text}</p>
             </div>
           </div>
         ))}
       </section>
 
-      {brands.length > 0 && (
-        <section>
-          <h2 className="text-xl font-semibold text-stone-900 sm:text-2xl">
-            Top brands
-          </h2>
-          <div className="mt-4 flex gap-4 overflow-x-auto pb-2">
-            {brands.map((b) => (
-              <Link
-                key={b}
-                href={`/products?brand=${encodeURIComponent(b)}`}
-                className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white p-3 text-center text-sm font-semibold text-brand-800 shadow-sm hover:border-brand-600"
-              >
-                {b}
-              </Link>
-            ))}
+      {showSale && (
+        <section id="offers" className="scroll-mt-40">
+          <SectionHeading
+            eyebrow="Limited-time offers"
+            title="Today’s special offers"
+            subtitle="Discounted medicines. Prices return to normal when an offer ends."
+            href="/products"
+            linkLabel="Browse all medicines"
+          />
+          <div className="mt-6">
+            <ScrollRow label="offers">
+              {saleProducts.map((p) => (
+                <li key={p.id} className="w-52 shrink-0 snap-start sm:w-60">
+                  <ProductCard product={p} showPrices={showPrices} />
+                </li>
+              ))}
+            </ScrollRow>
           </div>
         </section>
       )}
 
-      {showSale && (
-        <ProductRow
-          id="on-sale"
-          title="On sale now"
-          href="/products"
-          products={saleProducts}
-          showPrices={showPrices}
+      <section id="brands" className="scroll-mt-40">
+        <SectionHeading
+          eyebrow="Our brands"
+          title="Shop by brand"
+          subtitle="Tap a brand to see all of its medicines."
         />
-      )}
-      <ProductRow
-        title="New arrivals"
-        href="/products"
-        products={newProducts}
-        showPrices={showPrices}
-      />
-
-      <section className="rounded-2xl bg-white p-6 sm:p-8">
-        <h2 className="text-xl font-semibold text-stone-900 sm:text-2xl">
-          Areas of care
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm text-stone-600">
-          Homeopathic treatment is chosen individually after consultation with
-          our doctor.
-        </p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {areas.map((a) => (
-            <div
-              key={a.title}
-              className="rounded-xl border border-stone-200 border-l-4 border-l-brand-600 p-4"
-            >
-              <h3 className="font-semibold">{a.title}</h3>
-              <p className="mt-1 text-sm text-stone-600">{a.text}</p>
-            </div>
-          ))}
+        <div className="mt-6">
+          <ScrollRow label="brands">
+            {brandList.map((b) => (
+              <li key={b} className="shrink-0 snap-start">
+                <Link
+                  href={`/products?brand=${encodeURIComponent(b)}`}
+                  className="flex w-44 flex-col items-center gap-3 rounded-2xl border border-stone-200 bg-white p-5 text-center hover:border-brand-600"
+                >
+                  <span className="flex size-14 items-center justify-center rounded-full bg-linear-to-br from-brand-700 to-accent-700 font-display text-xl font-semibold text-white">
+                    {b.slice(0, 2).toUpperCase()}
+                  </span>
+                  <span className="text-sm font-semibold text-stone-900">
+                    {b}
+                  </span>
+                  <span className="text-xs text-brand-700">View medicines</span>
+                </Link>
+              </li>
+            ))}
+          </ScrollRow>
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        {steps.map((s, i) => (
-          <div
-            key={s.title}
-            className="flex gap-4 rounded-2xl border border-stone-200 bg-white p-5"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-700 font-semibold text-white">
-              {i + 1}
-            </div>
-            <div>
-              <h3 className="font-semibold">{s.title}</h3>
-              <p className="mt-1 text-sm text-stone-600">{s.text}</p>
-            </div>
-          </div>
-        ))}
+      <section>
+        <SectionHeading
+          eyebrow="Just added"
+          title="Recently added medicines"
+          subtitle="The latest additions to our range."
+          href="/products"
+          linkLabel="See the full range"
+        />
+        <div className="mt-6">
+          <ScrollRow label="new medicines">
+            {newProducts.map((p) => (
+              <li key={p.id} className="w-52 shrink-0 snap-start sm:w-60">
+                <ProductCard product={p} showPrices={showPrices} />
+              </li>
+            ))}
+          </ScrollRow>
+        </div>
       </section>
 
-      <section className="grid gap-6 rounded-2xl border border-stone-200 bg-white p-6 sm:p-8 md:grid-cols-2">
-        <div>
-          <h2 className="text-xl font-semibold sm:text-2xl">Our clinic</h2>
-          <p className="mt-3 text-stone-700">{shop.doctor}</p>
-          <p className="mt-2 text-stone-600">{shop.address}</p>
+      <section className="grid overflow-hidden rounded-3xl bg-linear-to-br from-brand-900 to-brand-800 text-white md:grid-cols-2">
+        <div className="p-8 sm:p-12">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
+            Visit us
+          </p>
+          <h2 className="mt-3 font-display text-3xl font-semibold sm:text-4xl">
+            Our clinic and pharmacy
+          </h2>
+          <p className="mt-4 text-emerald-50">{shop.doctor}</p>
+          <p className="mt-2 text-sm text-emerald-100/90">{shop.address}</p>
           <Link
             href="/contact"
-            className="mt-5 inline-block rounded-full bg-brand-700 px-6 py-3 text-sm font-semibold text-white hover:bg-brand-800"
+            className="mt-6 inline-block rounded-full bg-white px-6 py-3 text-sm font-semibold text-brand-900 hover:bg-brand-50"
           >
             Get directions and contact
           </Link>
         </div>
-        <div>
-          <h3 className="font-semibold">Clinic hours</h3>
-          <ul className="mt-3 space-y-2 text-sm text-stone-700">
+        <div className="bg-black/10 p-8 sm:p-12">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
+            Clinic hours
+          </p>
+          <ul className="mt-4 space-y-3 text-sm">
             {shop.hours.map(([day, time]) => (
               <li
                 key={day}
-                className="flex justify-between gap-4 border-b border-stone-100 pb-2 last:border-0"
+                className="flex justify-between gap-4 border-b border-white/10 pb-3 last:border-0"
               >
-                <span>{day}</span>
-                <span className="font-medium">{time}</span>
+                <span className="text-emerald-100">{day}</span>
+                <span className="font-semibold">{time}</span>
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      <section>
+        <SectionHeading
+          eyebrow="Consultation"
+          title="Areas of care"
+          subtitle="Homeopathic treatment is chosen individually after consultation with our doctor."
+        />
+        <div className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          {areas.map((a, i) => (
+            <Reveal key={a.title} delay={i * 70}>
+              <div className="border-t border-stone-300 pt-5">
+                <p className="font-display text-sm text-gold-600">
+                  {String(i + 1).padStart(2, "0")}
+                </p>
+                <h3 className="mt-2 text-lg font-semibold text-stone-900">
+                  {a.title}
+                </h3>
+                <p className="mt-1 text-sm text-stone-600">{a.text}</p>
+              </div>
+            </Reveal>
+          ))}
         </div>
       </section>
     </main>

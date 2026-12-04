@@ -63,3 +63,35 @@ export function PillIcon({ className = "h-6 w-6" }: P) {
     </svg>
   );
 }
+
+export function PhoneIcon({ className = "h-6 w-6" }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
+    </svg>
+  );
+}
+
+export function PinIcon({ className = "h-6 w-6" }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </svg>
+  );
+}
+
+export function StarIcon({
+  className = "h-6 w-6",
+  filled = false,
+}: P & { filled?: boolean }) {
+  return (
+    <svg
+      {...base}
+      fill={filled ? "currentColor" : "none"}
+      className={className}
+    >
+      <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z" />
+    </svg>
+  );
+}

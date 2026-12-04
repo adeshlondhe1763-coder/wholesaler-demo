@@ -51,7 +51,7 @@ export default function Header() {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
               <LeafIcon className="h-5 w-5" />
             </span>
-            <span className="text-lg font-semibold tracking-tight">
+            <span className="font-display text-lg font-semibold tracking-tight">
               <span className="lg:hidden">{shop.shortName}</span>
               <span className="hidden lg:inline">{shop.name}</span>
             </span>

@@ -1,37 +1,82 @@
+import Link from "next/link";
 import { supabase } from "../../lib/supabase";
-import AddToCartButton from "../../components/AddToCartButton";
-import ProductThumb from "../../components/ProductThumb";
+import ProductCard, {
+  type ProductCardData,
+} from "../../components/ProductCard";
+import PageHero from "../../components/PageHero";
+import { BottleTrio } from "../../components/HeroCarousel";
 
 export const instant = false;
+export const metadata = { title: "Our medicines" };
 
 const pageSize = 24;
 
-type SearchParams = {
-  [key: string]: string | string[] | undefined;
+type SearchParams = { [key: string]: string | string[] | undefined };
+type Filters = { q: string; brand: string; category: string };
+
+const categoryInfo: Record<string, { dot: string; blurb: string }> = {
+  Dilutions: {
+    dot: "bg-blue-500",
+    blurb:
+      "Liquid medicines prepared by serial dilution and sold by potency, such as 30C and 200C.",
+  },
+  "Mother Tinctures": {
+    dot: "bg-amber-500",
+    blurb:
+      "Plant extracts in alcohol, marked Q. They are the starting point for many dilutions.",
+  },
+  "Biochemic Tablets": {
+    dot: "bg-sky-500",
+    blurb: "Tissue-salt tablets, usually sold in 6X and 12X potencies.",
+  },
+  "Ointments & Oils": {
+    dot: "bg-rose-500",
+    blurb: "Preparations for external use only.",
+  },
+  "Tonics & Syrups": {
+    dot: "bg-violet-500",
+    blurb: "Liquid preparations taken by the spoonful.",
+  },
+  Drops: {
+    dot: "bg-cyan-500",
+    blurb: "Ready-to-use drops. Check each label for how it is used.",
+  },
 };
 
-function isSaleActive(salePrice: number | null, saleEndsAt: string | null) {
+function buildHref(f: Filters, page = 1) {
+  const p = new URLSearchParams();
+  if (f.q) p.set("q", f.q);
+  if (f.brand) p.set("brand", f.brand);
+  if (f.category) p.set("category", f.category);
+  if (page > 1) p.set("page", String(page));
+  const s = p.toString();
+  return s ? `/products?${s}` : "/products";
+}
+
+function Chip({
+  href,
+  active,
+  dot,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  dot?: string;
+  children: React.ReactNode;
+}) {
   return (
-    salePrice !== null &&
-    saleEndsAt !== null &&
-    new Date(saleEndsAt).getTime() > Date.now()
+    <Link
+      href={href}
+      className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${
+        active
+          ? "border-brand-700 bg-brand-700 text-white"
+          : "border-stone-300 bg-white text-stone-700 hover:border-brand-600 hover:text-brand-700"
+      }`}
+    >
+      {dot && <span className={`size-2.5 rounded-full ${dot}`} />}
+      {children}
+    </Link>
   );
-}
-
-function rupees(value: number | string) {
-  return `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-}
-
-function pageHref(
-  page: number,
-  filters: { q: string; brand: string; category: string },
-) {
-  const params = new URLSearchParams();
-  if (filters.q) params.set("q", filters.q);
-  if (filters.brand) params.set("brand", filters.brand);
-  if (filters.category) params.set("category", filters.category);
-  params.set("page", String(page));
-  return `/products?${params.toString()}`;
 }
 
 export default async function ProductsPage({
@@ -49,14 +94,12 @@ export default async function ProductsPage({
       : 1;
   const start = (requestedPage - 1) * pageSize;
 
-  // Characters that would break the search filter are removed
   const safeQ = q.replace(/[,()%*\\"]/g, " ").trim();
 
   let productsQuery = supabase
     .from("products")
     .select("*", { count: "exact" })
     .order("name");
-
   if (safeQ) {
     productsQuery = productsQuery.or(
       `name.ilike.%${safeQ}%,brand.ilike.%${safeQ}%,category.ilike.%${safeQ}%`,
@@ -76,242 +119,227 @@ export default async function ProductsPage({
     supabase.from("product_categories").select("category").order("category"),
     supabase
       .from("settings")
-      .select("show_prices, sale_banner, sale_banner_on")
+      .select("show_prices, sale_banner, sale_banner_on, whatsapp_number")
       .eq("id", 1)
       .single(),
   ]);
 
-  if (productsError) {
+  if (productsError)
     throw new Error(`Unable to load products: ${productsError.message}`);
-  }
-  if (brandsError) {
+  if (brandsError)
     throw new Error(`Unable to load product brands: ${brandsError.message}`);
-  }
-  if (categoriesError) {
+  if (categoriesError)
     throw new Error(
       `Unable to load product categories: ${categoriesError.message}`,
     );
-  }
-  if (settingsError) {
+  if (settingsError)
     throw new Error(`Unable to load settings: ${settingsError.message}`);
-  }
 
-  const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
-  const filters = { q, brand, category };
+  const total = count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const filters: Filters = { q, brand, category };
   const hasFilters = Boolean(q || brand || category);
+  const wa =
+    (settings.whatsapp_number as string | null)?.replace(/\D/g, "") ?? "";
+  const info = category ? categoryInfo[category] : undefined;
+
+  const pageStart = Math.max(1, Math.min(requestedPage - 2, totalPages - 4));
+  const pageEnd = Math.min(totalPages, pageStart + 4);
+  const pageNumbers = Array.from(
+    { length: pageEnd - pageStart + 1 },
+    (_, i) => pageStart + i,
+  );
 
   const field =
-    "w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900";
+    "w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20";
+  const pill =
+    "flex size-10 items-center justify-center rounded-full border text-sm font-medium";
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 sm:px-6">
       {settings.sale_banner_on && settings.sale_banner?.trim() && (
-        <div className="mb-6 rounded-xl bg-amber-100 px-4 py-3 text-center font-medium text-amber-900">
+        <div className="rounded-xl bg-amber-100 px-4 py-3 text-center text-sm font-medium text-amber-900">
           {settings.sale_banner}
         </div>
       )}
 
-      <h1 className="text-3xl font-semibold text-stone-900">Our medicines</h1>
-      <p className="mt-2 text-stone-600">
-        Add items to your cart and send your order to us on WhatsApp.
-      </p>
+      <PageHero
+        tone="green"
+        eyebrow="The full range"
+        title="Our medicines"
+        subtitle="Search by name, brand or type, add what you need to your cart and send the order to us on WhatsApp."
+        art={<BottleTrio />}
+      />
 
-      <form
-        className="mt-6 grid gap-3 rounded-xl border border-stone-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem_auto]"
-        action="/products"
-        method="get"
-      >
-        <input
-          className={field}
-          type="text"
-          name="q"
-          placeholder="Search by medicine, brand or category"
-          defaultValue={q}
-        />
-        <select className={field} name="brand" defaultValue={brand}>
-          <option value="">All brands</option>
-          {brands.map((option) => (
-            <option key={option.brand} value={option.brand}>
-              {option.brand}
-            </option>
-          ))}
-        </select>
-        <select className={field} name="category" defaultValue={category}>
-          <option value="">All categories</option>
-          {categories.map((option) => (
-            <option key={option.category} value={option.category}>
-              {option.category}
-            </option>
-          ))}
-        </select>
-        <button
-          className="rounded-full bg-emerald-700 px-6 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
-          type="submit"
-        >
-          Search
-        </button>
-      </form>
-
-      <div className="mt-4 flex items-center justify-between text-sm text-stone-600">
-        <span>
-          {count ?? 0} {(count ?? 0) === 1 ? "product" : "products"}
-        </span>
-        {hasFilters && (
-          <a
-            className="font-medium text-emerald-800 underline"
-            href="/products"
+      <section aria-label="Find medicines">
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <Chip
+            href={buildHref({ ...filters, category: "" })}
+            active={!category}
           >
-            Clear filters
-          </a>
+            All medicines
+          </Chip>
+          {categories.map((c) => (
+            <Chip
+              key={c.category}
+              href={buildHref({ ...filters, category: c.category })}
+              active={category === c.category}
+              dot={categoryInfo[c.category]?.dot}
+            >
+              {c.category}
+            </Chip>
+          ))}
+        </div>
+
+        {info && (
+          <div className="mt-4 flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4">
+            <span
+              className={`mt-1.5 size-3 shrink-0 rounded-full ${info.dot}`}
+            />
+            <div>
+              <p className="font-semibold text-stone-900">{category}</p>
+              <p className="text-sm text-stone-600">{info.blurb}</p>
+            </div>
+          </div>
         )}
-      </div>
+
+        <form
+          className="mt-4 grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 sm:grid-cols-[1fr_14rem_auto]"
+          action="/products"
+          method="get"
+        >
+          {category && <input type="hidden" name="category" value={category} />}
+          <input
+            className={field}
+            type="text"
+            name="q"
+            placeholder="Search by medicine, brand or category"
+            defaultValue={q}
+          />
+          <select className={field} name="brand" defaultValue={brand}>
+            <option value="">All brands</option>
+            {brands.map((option) => (
+              <option key={option.brand} value={option.brand}>
+                {option.brand}
+              </option>
+            ))}
+          </select>
+          <button
+            className="rounded-lg bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white"
+            type="submit"
+          >
+            Search
+          </button>
+        </form>
+
+        <div className="mt-4 flex items-center justify-between text-sm text-stone-600">
+          <span>
+            {total === 0
+              ? "No products"
+              : `Showing ${start + 1}–${start + products.length} of ${total} ${total === 1 ? "product" : "products"}`}
+          </span>
+          {hasFilters && (
+            <Link
+              className="font-medium text-brand-700 underline"
+              href="/products"
+            >
+              Clear filters
+            </Link>
+          )}
+        </div>
+      </section>
 
       {products.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-dashed border-stone-300 bg-white px-4 py-14 text-center text-stone-500">
-          No products found. Try a different search or clear the filters.
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
+          <p className="font-display text-2xl font-semibold text-stone-900">
+            No medicines match that search
+          </p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-stone-600">
+            Try fewer words, check the spelling, or clear the filters to see the
+            full range.
+          </p>
+          <Link
+            href="/products"
+            className="mt-6 inline-block rounded-full bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white"
+          >
+            Show all medicines
+          </Link>
         </div>
       ) : (
-        <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {products.map((product) => {
-            const isOnSale = isSaleActive(
-              product.sale_price,
-              product.sale_ends_at,
-            );
-            const activePrice = isOnSale
-              ? product.sale_price
-              : product.regular_price;
-            const outOfStock = product.in_stock === false;
-            const percentOff = isOnSale
-              ? Math.round(
-                  (1 -
-                    Number(product.sale_price) /
-                      Number(product.regular_price)) *
-                    100,
-                )
-              : 0;
-            const details = [product.potency, product.pack_size]
-              .filter(Boolean)
-              .join(" · ");
-
-            return (
-              <li
-                key={product.id}
-                className={`flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white ${
-                  outOfStock ? "opacity-70" : ""
-                }`}
-              >
-                <div className="relative">
-                  <ProductThumb
-                    category={product.category}
-                    imageUrl={product.image_url}
-                    name={product.name}
-                  />
-                  {isOnSale && settings.show_prices && (
-                    <span className="absolute left-2 top-2 rounded-full bg-rose-600 px-2 py-1 text-xs font-semibold text-white">
-                      {percentOff}% off
-                    </span>
-                  )}
-                  {outOfStock && (
-                    <span className="absolute right-2 top-2 rounded-full bg-stone-800 px-2 py-1 text-xs font-medium text-white">
-                      Out of stock
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-1 flex-col p-3 sm:p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                    {product.brand}
-                  </p>
-                  <h2 className="mt-1 text-sm font-semibold leading-snug text-stone-900 sm:text-base">
-                    {product.name}
-                  </h2>
-                  {details && (
-                    <p className="mt-1 text-xs text-stone-500">{details}</p>
-                  )}
-
-                  <div className="mt-auto pt-3">
-                    {settings.show_prices ? (
-                      <p className="mb-3 flex flex-wrap items-baseline gap-x-2">
-                        {isOnSale ? (
-                          <>
-                            <span className="text-lg font-semibold text-rose-700">
-                              {rupees(product.sale_price)}
-                            </span>
-                            <span className="text-sm text-stone-400 line-through">
-                              {rupees(product.regular_price)}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-lg font-semibold text-stone-900">
-                            {rupees(product.regular_price)}
-                          </span>
-                        )}
-                      </p>
-                    ) : (
-                      <p className="mb-3 text-sm text-stone-500">
-                        Price on request
-                      </p>
-                    )}
-
-                    {outOfStock ? (
-                      <button
-                        className="w-full cursor-not-allowed rounded-full bg-stone-200 px-4 py-2 text-sm font-medium text-stone-500"
-                        disabled
-                        type="button"
-                      >
-                        Unavailable
-                      </button>
-                    ) : (
-                      <AddToCartButton
-                        id={product.id}
-                        name={product.name}
-                        brand={product.brand}
-                        packSize={product.pack_size}
-                        potency={product.potency}
-                        unitPrice={activePrice}
-                        regularPrice={Number(product.regular_price)}
-                      />
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {products.map((product) => (
+            <li key={product.id}>
+              <ProductCard
+                product={product as ProductCardData}
+                showPrices={settings.show_prices}
+              />
+            </li>
+          ))}
         </ul>
       )}
 
-      <nav
-        aria-label="Product pages"
-        className="mt-8 flex items-center justify-between text-sm"
-      >
-        {requestedPage > 1 ? (
+      {totalPages > 1 && (
+        <nav
+          aria-label="Product pages"
+          className="flex flex-wrap items-center justify-center gap-2"
+        >
+          {requestedPage > 1 ? (
+            <Link
+              href={buildHref(filters, requestedPage - 1)}
+              className="rounded-full border border-stone-300 bg-white px-5 py-2 text-sm font-medium text-stone-800 hover:border-brand-600"
+            >
+              Previous
+            </Link>
+          ) : (
+            <span className="rounded-full border border-stone-200 px-5 py-2 text-sm text-stone-400">
+              Previous
+            </span>
+          )}
+          {pageNumbers.map((n) => (
+            <Link
+              key={n}
+              href={buildHref(filters, n)}
+              aria-current={n === requestedPage ? "page" : undefined}
+              className={`${pill} ${n === requestedPage ? "border-brand-700 bg-brand-700 text-white" : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"}`}
+            >
+              {n}
+            </Link>
+          ))}
+          {requestedPage < totalPages ? (
+            <Link
+              href={buildHref(filters, requestedPage + 1)}
+              className="rounded-full border border-stone-300 bg-white px-5 py-2 text-sm font-medium text-stone-800 hover:border-brand-600"
+            >
+              Next
+            </Link>
+          ) : (
+            <span className="rounded-full border border-stone-200 px-5 py-2 text-sm text-stone-400">
+              Next
+            </span>
+          )}
+        </nav>
+      )}
+
+      {wa && (
+        <section className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-900 to-brand-800 p-6 text-white sm:flex-row sm:items-center sm:p-8">
+          <div>
+            <h2 className="font-display text-2xl font-semibold">
+              Can’t find a medicine?
+            </h2>
+            <p className="mt-1 text-sm text-emerald-100">
+              Ask us on WhatsApp and tell us what you need.
+            </p>
+          </div>
           <a
-            className="rounded-full border border-stone-300 bg-white px-5 py-2 font-medium text-stone-800 hover:border-emerald-600"
-            href={pageHref(requestedPage - 1, filters)}
+            href={`https://wa.me/${wa}?text=${encodeURIComponent("Hello, I am looking for a medicine that I could not find on your website.")}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-brand-900"
           >
-            Previous
+            Ask on WhatsApp
           </a>
-        ) : (
-          <span className="rounded-full border border-stone-200 px-5 py-2 text-stone-400">
-            Previous
-          </span>
-        )}
-        <span className="text-stone-600">
-          Page {requestedPage} of {totalPages}
-        </span>
-        {requestedPage < totalPages ? (
-          <a
-            className="rounded-full border border-stone-300 bg-white px-5 py-2 font-medium text-stone-800 hover:border-emerald-600"
-            href={pageHref(requestedPage + 1, filters)}
-          >
-            Next
-          </a>
-        ) : (
-          <span className="rounded-full border border-stone-200 px-5 py-2 text-stone-400">
-            Next
-          </span>
-        )}
-      </nav>
+        </section>
+      )}
     </main>
   );
 }

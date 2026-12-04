@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { ChatIcon } from "./Icons";
 
 export default function ContactForm() {
   const [whatsapp, setWhatsapp] = useState<string | null>(null);
@@ -36,29 +37,33 @@ export default function ContactForm() {
   }
 
   const field =
-    "mt-1 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-stone-900";
+    "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-stone-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20";
 
   return (
     <div className="space-y-4">
-      <label className="block text-sm font-medium text-stone-700">
-        Your name
-        <input
-          className={field}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={80}
-        />
-      </label>
-      <label className="block text-sm font-medium text-stone-700">
-        Phone number
-        <input
-          className={field}
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          maxLength={20}
-          inputMode="tel"
-        />
-      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm font-medium text-stone-700">
+          Your name
+          <input
+            className={field}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+            autoComplete="name"
+          />
+        </label>
+        <label className="block text-sm font-medium text-stone-700">
+          Phone number
+          <input
+            className={field}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            maxLength={20}
+            inputMode="tel"
+            autoComplete="tel"
+          />
+        </label>
+      </div>
       <label className="block text-sm font-medium text-stone-700">
         Message
         <textarea
@@ -73,8 +78,9 @@ export default function ContactForm() {
         type="button"
         onClick={send}
         disabled={!valid}
-        className="rounded-full bg-emerald-700 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-6 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
       >
+        <ChatIcon className="size-5" />
         Send on WhatsApp
       </button>
       <p className="text-xs text-stone-500">

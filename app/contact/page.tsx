@@ -1,48 +1,64 @@
+import PageHero from "../../components/PageHero";
+import ContactCards from "../../components/ContactCards";
 import ContactForm from "../../components/ContactForm";
 import { shop } from "../../lib/shop";
 
+export const metadata = { title: "Contact us" };
+
 export default function ContactPage() {
   const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(shop.mapQuery)}&output=embed`;
+
   return (
-    <div className="bg-stone-50 text-stone-900">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <h1 className="text-3xl font-semibold">Contact us</h1>
-        <p className="mt-2 text-stone-600">
-          Questions about medicines, availability or the clinic? Send us a
-          message.
-        </p>
-        <div className="mt-8 grid gap-10 md:grid-cols-2">
-          <div>
+    <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 sm:px-6">
+      <PageHero
+        tone="dark"
+        eyebrow="Contact us"
+        title="Visit, call or message us"
+        subtitle="Questions about medicines, availability or the clinic? Reach us the way that suits you."
+      />
+
+      <ContactCards />
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 sm:p-8">
+          <h2 className="font-display text-2xl font-semibold text-stone-900">
+            Send us a message
+          </h2>
+          <p className="mt-1 text-sm text-stone-600">
+            Tell us what you need and we will reply on WhatsApp.
+          </p>
+          <div className="mt-6">
             <ContactForm />
-            <div className="mt-8 space-y-2 text-sm text-stone-700">
-              <p className="font-semibold">{shop.name}</p>
-              <p>{shop.address}</p>
-              <p>
-                <a
-                  className="text-emerald-800 underline"
-                  href={`tel:${shop.phoneTel}`}
-                >
-                  {shop.phoneDisplay}
-                </a>
-              </p>
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+          <iframe
+            title="Map showing our location"
+            src={mapSrc}
+            className="h-72 w-full sm:h-96"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+          <div className="p-6 sm:p-8">
+            <h2 className="font-display text-xl font-semibold text-stone-900">
+              Opening hours
+            </h2>
+            <ul className="mt-3 space-y-2 text-sm">
               {shop.hours.map(([day, time]) => (
-                <p key={day}>
-                  {day}: {time}
-                </p>
+                <li
+                  key={day}
+                  className="flex justify-between gap-4 border-b border-stone-100 pb-2 last:border-0"
+                >
+                  <span className="text-stone-600">{day}</span>
+                  <span className="font-semibold text-stone-900">{time}</span>
+                </li>
               ))}
-            </div>
+            </ul>
+            <p className="mt-4 text-sm text-stone-600">{shop.address}</p>
           </div>
-          <div className="h-80 overflow-hidden rounded-xl border border-stone-200 md:h-full md:min-h-96">
-            <iframe
-              title="Map showing our location"
-              src={mapSrc}
-              className="h-full w-full"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-          </div>
-        </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

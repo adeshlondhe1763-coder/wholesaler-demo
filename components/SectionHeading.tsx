@@ -1,0 +1,41 @@
+import Link from "next/link";
+
+export default function SectionHeading({
+  eyebrow,
+  title,
+  subtitle,
+  href,
+  linkLabel = "View all",
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  href?: string;
+  linkLabel?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        {eyebrow && (
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">
+            {eyebrow}
+          </p>
+        )}
+        <h2 className="mt-1 font-display text-2xl font-semibold text-stone-900 sm:text-3xl">
+          {title}
+        </h2>
+        {subtitle && (
+          <p className="mt-1 max-w-xl text-sm text-stone-600">{subtitle}</p>
+        )}
+      </div>
+      {href && (
+        <Link
+          href={href}
+          className="text-sm font-semibold text-brand-700 hover:underline"
+        >
+          {linkLabel} →
+        </Link>
+      )}
+    </div>
+  );
+}
