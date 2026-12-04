@@ -1,15 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import type { ReactNode } from "react";
 import { shop } from "../lib/shop";
 import { Illustration, looks } from "./ProductThumb";
+import { useAutoAdvance } from "./useAutoAdvance";
 
 const INTERVAL = 5000;
 
@@ -64,7 +59,7 @@ export function BottleTrio() {
   const b = shop.brands;
   return (
     <div className="relative mx-auto h-72 w-full max-w-md">
-      <div className="absolute left-0 top-[22%] w-[46%] -rotate-6">
+      <div className="absolute left-0 top-[22%] w-[46%] -rotate-6 drop-shadow-2xl">
         <Illustration
           look={looks["Mother Tinctures"]}
           name="Calendula"
@@ -74,7 +69,7 @@ export function BottleTrio() {
           className="h-auto w-full"
         />
       </div>
-      <div className="absolute left-[24%] top-0 z-10 w-[54%]">
+      <div className="absolute left-[24%] top-0 z-10 w-[54%] drop-shadow-2xl">
         <Illustration
           look={looks.Dilutions}
           name="Arnica Montana"
@@ -84,7 +79,7 @@ export function BottleTrio() {
           className="h-auto w-full"
         />
       </div>
-      <div className="absolute right-0 top-[24%] w-[46%] rotate-6">
+      <div className="absolute right-0 top-[24%] w-[46%] rotate-6 drop-shadow-2xl">
         <Illustration
           look={looks["Biochemic Tablets"]}
           name="Silicea"
@@ -122,12 +117,6 @@ export default function HeroCarousel({
   maxOff: number;
   brands: string[];
 }) {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [hover, setHover] = useState(false);
-  const [tick, setTick] = useState(0);
-  const touchX = useRef<number | null>(null);
-
   const slides: Slide[] = [
     {
       key: "store",
@@ -159,14 +148,14 @@ export default function HeroCarousel({
             body: (
               <>
                 <Eyebrow>Limited-time offers</Eyebrow>
-                <p className="mt-4 text-sm font-semibold uppercase tracking-[0.3em] text-emerald-100">
+                <p className="mt-4 text-sm font-semibold uppercase tracking-[0.3em] text-white/90">
                   Up to
                 </p>
                 <p className="font-display text-[6rem] font-semibold leading-none text-white sm:text-[9rem]">
                   {maxOff}
                   <span className="text-gold-400">%</span>
                 </p>
-                <p className="text-xl text-emerald-50 sm:text-2xl">
+                <p className="text-xl text-white sm:text-2xl">
                   off on selected medicines
                 </p>
                 <Gold />
@@ -226,7 +215,7 @@ export default function HeroCarousel({
           <Eyebrow>Easy ordering</Eyebrow>
           <Headline>Order in three simple steps</Headline>
           <Gold />
-          <p className="mt-5 max-w-md text-base text-emerald-50/90 sm:text-lg">
+          <p className="mt-5 max-w-md text-base text-indigo-50/90 sm:text-lg">
             No payment on the website. We confirm availability, price and
             delivery with you on WhatsApp.
           </p>
@@ -246,7 +235,7 @@ export default function HeroCarousel({
               key={t}
               className="glass-card flex items-center gap-4 rounded-2xl p-4 text-white"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white font-display text-lg font-semibold text-brand-800">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold-400 font-display text-lg font-semibold text-stone-900">
                 {i + 1}
               </span>
               <span className="text-sm font-medium">{t}</span>
@@ -284,52 +273,19 @@ export default function HeroCarousel({
     },
   ];
 
-  const count = slides.length;
-  const go = useCallback(
-    (i: number) => {
-      setIndex(((i % count) + count) % count);
-      setTick((t) => t + 1);
-    },
-    [count],
-  );
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-        setPaused(true);
-    });
-  }, []);
-
-  const running = !paused && !hover;
-
-  useEffect(() => {
-    if (!running) return;
-    const t = setTimeout(() => go(index + 1), INTERVAL);
-    return () => clearTimeout(t);
-  }, [running, index, tick, go]);
+  const { index, go, paused, togglePause, running, tick, rootRef, rootProps } =
+    useAutoAdvance(slides.length, INTERVAL);
 
   const ctl =
     "absolute z-20 flex size-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25";
 
   return (
     <section
+      ref={rootRef}
+      {...rootProps}
       aria-roledescription="carousel"
       aria-label="Featured highlights"
       className="relative h-120 overflow-hidden rounded-3xl lg:h-130"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => {
-        setHover(false);
-        setTick((t) => t + 1);
-      }}
-      onTouchStart={(e) => {
-        touchX.current = e.touches[0].clientX;
-      }}
-      onTouchEnd={(e) => {
-        if (touchX.current === null) return;
-        const dx = e.changedTouches[0].clientX - touchX.current;
-        touchX.current = null;
-        if (Math.abs(dx) > 50) go(index + (dx < 0 ? 1 : -1));
-      }}
     >
       {slides.map((s, i) => {
         const active = i === index;
@@ -421,10 +377,7 @@ export default function HeroCarousel({
       <button
         type="button"
         aria-label={paused ? "Play slideshow" : "Pause slideshow"}
-        onClick={() => {
-          setPaused((p) => !p);
-          setTick((t) => t + 1);
-        }}
+        onClick={togglePause}
         className={`${ctl} bottom-3 right-3 size-9`}
       >
         <svg

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { Illustration, looks } from "./ProductThumb";
+import { useAutoAdvance } from "./useAutoAdvance";
 
 export type PosterItem = {
   id: number | string;
@@ -15,6 +15,17 @@ export type PosterItem = {
 };
 
 const INTERVAL = 5000;
+
+type PosterSlide = {
+  key: string;
+  bg: string;
+  eyebrow: string;
+  title: string;
+  text: string;
+  cta: string;
+  href: string;
+  items: PosterItem[];
+};
 
 function Mini({ item }: { item: PosterItem }) {
   const look = (item.category && looks[item.category]) || looks.Dilutions;
@@ -41,7 +52,7 @@ export default function ProductsPoster({
   sale: PosterItem[];
   maxOff: number;
 }) {
-  const slides = [
+  const slides: PosterSlide[] = [
     ...(newest.length > 0
       ? [
           {
@@ -70,35 +81,29 @@ export default function ProductsPoster({
           },
         ]
       : []),
+    {
+      key: "order",
+      bg: "from-brand-900 via-brand-800 to-accent-700",
+      eyebrow: "Easy ordering",
+      title: "Order on WhatsApp",
+      text: "Add to cart, send it in one tap, and we confirm price and delivery in the chat.",
+      cta: "Open your cart",
+      href: "/cart",
+      items: [],
+    },
   ];
 
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-        setPaused(true);
-    });
-  }, []);
-
-  useEffect(() => {
-    if (paused || slides.length < 2) return;
-    const t = setTimeout(
-      () => setIndex((i) => (i + 1) % slides.length),
-      INTERVAL,
-    );
-    return () => clearTimeout(t);
-  }, [paused, index, slides.length]);
-
-  if (slides.length === 0) return null;
+  const { index, go, rootRef, rootProps } = useAutoAdvance(
+    slides.length,
+    INTERVAL,
+  );
 
   return (
     <section
+      ref={rootRef}
+      {...rootProps}
       aria-roledescription="carousel"
       aria-label="Featured medicines"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
       className="relative h-52 overflow-hidden rounded-2xl sm:h-44"
     >
       {slides.map((s, i) => {
@@ -131,29 +136,29 @@ export default function ProductsPoster({
                   {s.cta}
                 </Link>
               </div>
-              <div className="hidden items-end gap-1 sm:flex">
-                {s.items.map((item) => (
-                  <Mini key={item.id} item={item} />
-                ))}
-              </div>
+              {s.items.length > 0 && (
+                <div className="hidden items-end gap-1 sm:flex">
+                  {s.items.map((item) => (
+                    <Mini key={item.id} item={item} />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         );
       })}
 
-      {slides.length > 1 && (
-        <div className="absolute bottom-2 right-4 z-20 flex gap-1.5">
-          {slides.map((s, i) => (
-            <button
-              key={s.key}
-              type="button"
-              aria-label={`Show ${s.title}`}
-              onClick={() => setIndex(i)}
-              className={`h-1.5 rounded-full transition-all ${i === index ? "w-6 bg-white" : "w-1.5 bg-white/50"}`}
-            />
-          ))}
-        </div>
-      )}
+      <div className="absolute bottom-2 right-4 z-20 flex gap-1.5">
+        {slides.map((s, i) => (
+          <button
+            key={s.key}
+            type="button"
+            aria-label={`Show ${s.title}`}
+            onClick={() => go(i)}
+            className={`h-1.5 rounded-full transition-all ${i === index ? "w-6 bg-white" : "w-1.5 bg-white/50"}`}
+          />
+        ))}
+      </div>
     </section>
   );
 }
