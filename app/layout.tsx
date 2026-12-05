@@ -7,6 +7,7 @@ import WhatsAppFloat from "../components/WhatsAppFloat";
 import IntroSplash from "../components/IntroSplash";
 import { shop } from "../lib/shop";
 import "./globals.css";
+import NavProgress from "../components/NavProgress";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <IntroSplash />
+        <NavProgress />
         <CartProvider>
           <Header />
           <div className="flex-1">{children}</div>

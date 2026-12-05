@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { CartIcon } from "./Icons";
 import {
   createContext,
   useCallback,
@@ -11,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { CartIcon } from "./Icons";
 
 export type CartItem = {
   id: number | string;
@@ -20,9 +20,10 @@ export type CartItem = {
   potency: string | null;
   unitPrice: number;
   regularPrice: number;
-  qty: number;
   category?: string | null;
   imageUrl?: string | null;
+  stockQty?: number | null;
+  qty: number;
 };
 
 type NewCartItem = Omit<CartItem, "qty">;
@@ -31,6 +32,7 @@ type PriceUpdate = {
   id: CartItem["id"];
   unitPrice: number;
   regularPrice: number;
+  stockQty: number | null;
 };
 
 type CartContextValue = {
@@ -159,6 +161,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
               ...item,
               unitPrice: update.unitPrice,
               regularPrice: update.regularPrice,
+              stockQty: update.stockQty,
             }
           : item;
       }),
@@ -199,19 +202,7 @@ export function CartLink() {
       className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
       href="/cart"
     >
-      <svg
-        aria-hidden="true"
-        className="h-5 w-5 shrink-0"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.8"
-        viewBox="0 0 24 24"
-      >
-        <path d="M5 8h14l1 13H4L5 8Z" />
-        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-      </svg>
+      <CartIcon className="size-5 shrink-0" />
       <span className="hidden sm:inline">Cart</span>
       {totalCount > 0 && (
         <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-semibold text-emerald-800">

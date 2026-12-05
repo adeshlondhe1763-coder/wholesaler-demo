@@ -75,6 +75,7 @@ export const careAreas: CareArea[] = [
     intro:
       "Skin and hair are affected by season, diet, stress, the products we use and family history. At the clinic, the doctor takes time to understand your whole picture before suggesting anything.",
     accent: "emerald",
+    image: "/care/skin-and-hair.jpg",
     discuss: [
       "How long the concern has been there and how it has changed",
       "What seems to make it better or worse",
@@ -90,6 +91,7 @@ export const careAreas: CareArea[] = [
     intro:
       "Digestion is closely tied to routine, food and stress. A consultation looks at the whole pattern, not just a single symptom.",
     accent: "amber",
+    image: "/care/digestive-health.jpg",
     discuss: [
       "Your meals, their timing and what you usually eat",
       "What feels better or worse after eating",
@@ -104,6 +106,7 @@ export const careAreas: CareArea[] = [
     intro:
       "Every stage of life brings different needs. The consultation is private and unhurried, and you are welcome to bring a family member if that makes you more comfortable.",
     accent: "rose",
+    image: "/care/women's-health.jpg",
     discuss: [
       "Your age, stage of life and daily routine",
       "The concerns you would like to talk about",
@@ -118,6 +121,7 @@ export const careAreas: CareArea[] = [
     intro:
       "Children need careful, gentle attention. Please bring your child to the clinic so the doctor can advise, and give medicines only as the doctor directs.",
     accent: "sky",
+    image: "/care/children's-health.jpg",
     discuss: [
       "Your child’s age, eating, sleep and play",
       "Recent illnesses and what helped",
@@ -132,6 +136,7 @@ export const careAreas: CareArea[] = [
     intro:
       "Seasonal changes affect people differently. The doctor looks at when it happens, what triggers it and how it has been for you in the past.",
     accent: "violet",
+    image: "/care/cough-cold-and-allergy-health.jpg",
     discuss: [
       "The season and situations when it starts",
       "How long it lasts and how it feels",
@@ -146,6 +151,7 @@ export const careAreas: CareArea[] = [
     intro:
       "Aches and stiffness often connect to how we work, move and rest. The consultation looks at your daily activity along with what you feel.",
     accent: "indigo",
+    image: "/care/joint-and-muscle-health.jpg",
     discuss: [
       "Where and when you feel it",
       "Your work, posture and daily activity",

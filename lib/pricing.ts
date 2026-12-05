@@ -23,3 +23,6 @@ export function timeLeftLabel(saleEndsAt: string | null) {
   const days = Math.ceil(hours / 24);
   return days <= 7 ? `Ends in ${days} days` : null;
 }
+
+export const LOW_STOCK_AT = 5; // show "Only N left" at or below this number
+export const STOCK_FRESH_DAYS = 7; // ignore stock numbers older than this

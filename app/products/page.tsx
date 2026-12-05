@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
+import { connection } from "next/server";
 import ProductCard, {
   type ProductCardData,
 } from "../../components/ProductCard";
@@ -103,6 +104,7 @@ export default async function ProductsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await connection();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : "";
   const brand = typeof params.brand === "string" ? params.brand : "";

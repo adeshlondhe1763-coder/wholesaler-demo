@@ -14,6 +14,8 @@ type ProductFormValues = {
   category: string;
   packSize: string;
   potency: string;
+  stockQuantity: string;
+  margItemCode: string;
   regularPrice: string;
   salePrice: string;
   saleEndsAt: string;
@@ -27,6 +29,8 @@ const emptyValues: ProductFormValues = {
   category: "",
   packSize: "",
   potency: "",
+  stockQuantity: "",
+  margItemCode: "",
   regularPrice: "",
   salePrice: "",
   saleEndsAt: "",
@@ -88,7 +92,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
           const { data: product, error } = await supabase
             .from("products")
             .select(
-              "name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, image_url",
+              "name, brand, category, pack_size, potency, stock_qty, marg_code, regular_price, sale_price, sale_ends_at, in_stock, image_url",
             )
             .eq("id", productId)
             .single();
@@ -102,6 +106,9 @@ export default function ProductForm({ productId }: ProductFormProps) {
             category: product.category ?? "",
             packSize: product.pack_size ?? "",
             potency: product.potency ?? "",
+            stockQuantity:
+              product.stock_qty === null ? "" : String(product.stock_qty),
+            margItemCode: product.marg_code ?? "",
             regularPrice:
               product.regular_price === null
                 ? ""
@@ -145,11 +152,16 @@ export default function ProductForm({ productId }: ProductFormProps) {
     setErrorMessage("");
 
     const regularPrice = Number(values.regularPrice);
-    const salePrice = values.salePrice.trim()
-      ? Number(values.salePrice)
+    const salePrice = values.salePrice.trim() ? Number(values.salePrice) : null;
+    const stockQuantity = values.stockQuantity.trim()
+      ? Number(values.stockQuantity)
       : null;
 
-    if (!values.name.trim() || !values.brand.trim() || !values.category.trim()) {
+    if (
+      !values.name.trim() ||
+      !values.brand.trim() ||
+      !values.category.trim()
+    ) {
       setErrorMessage("Name, brand, and category are required.");
       return;
     }
@@ -173,6 +185,14 @@ export default function ProductForm({ productId }: ProductFormProps) {
       return;
     }
 
+    if (
+      stockQuantity !== null &&
+      (!Number.isInteger(stockQuantity) || stockQuantity < 0)
+    ) {
+      setErrorMessage("Stock quantity must be a whole number of at least 0.");
+      return;
+    }
+
     if (salePrice !== null && !values.saleEndsAt) {
       setErrorMessage("Sale end date is required when a sale price is set.");
       return;
@@ -192,6 +212,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
       category: values.category.trim(),
       pack_size: values.packSize.trim() || null,
       potency: values.potency.trim() || null,
+      stock_qty: stockQuantity,
+      marg_code: values.margItemCode.trim() || null,
       regular_price: regularPrice,
       sale_price: salePrice,
       sale_ends_at:
@@ -300,6 +322,33 @@ export default function ProductForm({ productId }: ProductFormProps) {
               className="w-full rounded-md border border-zinc-300 px-3 py-2"
               onChange={(event) => updateField("potency", event.target.value)}
               value={values.potency}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-zinc-700">
+              Stock quantity
+            </span>
+            <input
+              className="w-full rounded-md border border-zinc-300 px-3 py-2"
+              min="0"
+              onChange={(event) =>
+                updateField("stockQuantity", event.target.value)
+              }
+              step="1"
+              type="number"
+              value={values.stockQuantity}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-zinc-700">
+              Marg item code
+            </span>
+            <input
+              className="w-full rounded-md border border-zinc-300 px-3 py-2"
+              onChange={(event) =>
+                updateField("margItemCode", event.target.value)
+              }
+              value={values.margItemCode}
             />
           </label>
           <label className="block">

@@ -6,15 +6,11 @@ import { supabase } from "../../../lib/supabase";
 
 type SettingsForm = {
   whatsappNumber: string;
-  saleBannerText: string;
-  showSaleBanner: boolean;
   showPrices: boolean;
 };
 
 const emptySettings: SettingsForm = {
   whatsappNumber: "",
-  saleBannerText: "",
-  showSaleBanner: false,
   showPrices: true,
 };
 
@@ -32,7 +28,7 @@ export default function AdminSettingsPage() {
       try {
         const { data, error } = await supabase
           .from("settings")
-          .select("whatsapp_number, sale_banner, sale_banner_on, show_prices")
+          .select("whatsapp_number, show_prices")
           .eq("id", 1)
           .single();
 
@@ -44,8 +40,6 @@ export default function AdminSettingsPage() {
 
         setSettings({
           whatsappNumber: data.whatsapp_number ?? "",
-          saleBannerText: data.sale_banner ?? "",
-          showSaleBanner: data.sale_banner_on ?? false,
           showPrices: data.show_prices ?? true,
         });
       } catch (error) {
@@ -78,19 +72,12 @@ export default function AdminSettingsPage() {
       return;
     }
 
-    if (settings.showSaleBanner && !settings.saleBannerText.trim()) {
-      setErrorMessage("Sale banner text is required when the sale banner is shown.");
-      return;
-    }
-
     setIsSaving(true);
     try {
       const { error } = await supabase
         .from("settings")
         .update({
           whatsapp_number: settings.whatsappNumber,
-          sale_banner: settings.saleBannerText,
-          sale_banner_on: settings.showSaleBanner,
           show_prices: settings.showPrices,
         })
         .eq("id", 1);
@@ -164,44 +151,6 @@ export default function AdminSettingsPage() {
                 Include country code; use digits only, without a plus sign.
               </p>
             </div>
-
-            <div>
-              <label
-                className="mb-1 block text-sm font-medium text-zinc-700"
-                htmlFor="sale-banner-text"
-              >
-                Sale banner text
-              </label>
-              <input
-                className="w-full rounded-md border border-zinc-300 px-3 py-2"
-                id="sale-banner-text"
-                maxLength={120}
-                onChange={(event) => {
-                  setSettings((current) => ({
-                    ...current,
-                    saleBannerText: event.target.value,
-                  }));
-                  setSuccessMessage("");
-                }}
-                type="text"
-                value={settings.saleBannerText}
-              />
-            </div>
-
-            <label className="flex items-center gap-2 text-sm text-zinc-700">
-              <input
-                checked={settings.showSaleBanner}
-                onChange={(event) => {
-                  setSettings((current) => ({
-                    ...current,
-                    showSaleBanner: event.target.checked,
-                  }));
-                  setSuccessMessage("");
-                }}
-                type="checkbox"
-              />
-              Show sale banner
-            </label>
 
             <label className="flex items-center gap-2 text-sm text-zinc-700">
               <input

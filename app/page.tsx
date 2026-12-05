@@ -2,13 +2,15 @@ import Link from "next/link";
 import { supabase } from "../lib/supabase";
 import { shop } from "../lib/shop";
 import { isSaleActive } from "../lib/pricing";
-import { accents, careAreas } from "../lib/care";
+import ContactCta from "../components/ContactCta";
+import { careAreas } from "../lib/care";
 import ProductCard, { type ProductCardData } from "../components/ProductCard";
 import HeroCarousel from "../components/HeroCarousel";
 import ScrollRow from "../components/ScrollRow";
 import SectionHeading from "../components/SectionHeading";
 import Reveal from "../components/Reveal";
 import Countdown from "../components/Countdown";
+import CareCard from "../components/CareCard";
 import {
   ChatIcon,
   LeafIcon,
@@ -19,7 +21,7 @@ import {
 export const instant = false;
 
 const cols =
-  "id, name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, image_url";
+  "id, name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, image_url, stock_qty, stock_updated_at";
 
 // Shows six cards across on wide screens, and scrolls for more
 const rowItem = "w-40 shrink-0 snap-start sm:w-44 lg:w-[calc((100%-5rem)/6)]";
@@ -148,10 +150,10 @@ export default async function HomePage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="relative flex size-2.5">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-coral-500 opacity-75" />
-                  <span className="relative inline-flex size-2.5 rounded-full bg-coral-600" />
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-rose-500 opacity-75" />
+                  <span className="relative inline-flex size-2.5 rounded-full bg-rose-600" />
                 </span>
-                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-coral-600">
+                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-rose-600">
                   Limited-time offers
                 </span>
               </div>
@@ -166,9 +168,9 @@ export default async function HomePage() {
               {soonest && <Countdown endsAt={soonest} />}
               <Link
                 href="/products?view=sale"
-                className="text-sm font-semibold text-brand-700 hover:underline"
+                className="link-u arrow-nudge text-sm font-semibold text-brand-700"
               >
-                See all offers →
+                See all offers <span className="arrow">→</span>
               </Link>
             </div>
           </div>
@@ -238,42 +240,15 @@ export default async function HomePage() {
           title="Areas of care"
           subtitle="Tap an area to see how we approach it."
         />
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {careAreas.map((c, i) => {
-            const a = accents[c.accent];
-            return (
-              <Reveal key={c.slug} delay={i * 70} className="h-full">
-                <Link
-                  href={`/care/${c.slug}`}
-                  className={`group relative block h-full overflow-hidden rounded-2xl bg-linear-to-br ${a.card} p-6 text-white transition duration-300 hover:-translate-y-1 hover:shadow-2xl`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-2 -top-4 select-none font-display text-[7rem] leading-none text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/20"
-                  >
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <div className="pointer-events-none absolute -bottom-10 -left-10 size-40 rounded-full bg-white/10 blur-2xl" />
-                  <div className="relative flex h-full min-h-44 flex-col">
-                    <h3 className="font-display text-2xl font-semibold">
-                      {c.title}
-                    </h3>
-                    <p className="mt-2 max-w-xs text-sm text-white/85">
-                      {c.short}
-                    </p>
-                    <span className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-gold-400">
-                      Explore
-                      <span className="transition-transform duration-300 group-hover:translate-x-1.5">
-                        →
-                      </span>
-                    </span>
-                  </div>
-                </Link>
-              </Reveal>
-            );
-          })}
+        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {careAreas.map((c, i) => (
+            <Reveal key={c.slug} delay={i * 70} className="h-full">
+              <CareCard area={c} index={i} />
+            </Reveal>
+          ))}
         </div>
       </section>
+      <ContactCta />
     </main>
   );
 }

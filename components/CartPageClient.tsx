@@ -132,7 +132,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
 
   const idKey = items.map((i) => String(i.id)).join(",");
 
-  // Re-check live prices and availability whenever the set of items changes
+  // Re-check live prices, stock and availability whenever the set of items changes
   useEffect(() => {
     if (!idKey) return;
     let cancelled = false;
@@ -140,7 +140,9 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
 
     supabase
       .from("products")
-      .select("id, regular_price, sale_price, sale_ends_at, in_stock")
+      .select(
+        "id, regular_price, sale_price, sale_ends_at, in_stock, stock_qty",
+      )
       .in("id", ids)
       .then(({ data, error }) => {
         if (cancelled || error || !data) return;
@@ -150,6 +152,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           id: CartItem["id"];
           unitPrice: number;
           regularPrice: number;
+          stockQty: number | null;
         }[] = [];
         let priceChanged = false;
 
@@ -163,12 +166,14 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           const unitPrice = isSaleActive(row.sale_price, row.sale_ends_at)
             ? Number(row.sale_price)
             : regularPrice;
+          const stockQty = row.stock_qty ?? null;
           if (unitPrice !== item.unitPrice) priceChanged = true;
           if (
             unitPrice !== item.unitPrice ||
-            regularPrice !== item.regularPrice
+            regularPrice !== item.regularPrice ||
+            stockQty !== (item.stockQty ?? null)
           ) {
-            updates.push({ id: item.id, unitPrice, regularPrice });
+            updates.push({ id: item.id, unitPrice, regularPrice, stockQty });
           }
         }
 
@@ -315,21 +320,32 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                           showPrices && (
                             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                               {off > 0 && (
-                                <span className="text-sm text-stone-400 line-through">
+                                <span className="text-sm font-medium text-rose-600 line-through">
                                   {rupees(it.regularPrice)}
                                 </span>
                               )}
-                              <span className="font-semibold text-stone-900">
+                              <span
+                                className={`font-semibold ${off > 0 ? "text-emerald-700" : "text-stone-900"}`}
+                              >
                                 {rupees(it.unitPrice)}
                               </span>
                               {off > 0 && (
-                                <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                                <span className="rounded bg-coral-600/10 px-2 py-0.5 text-xs font-semibold text-coral-700">
                                   {off}% OFF
                                 </span>
                               )}
                             </p>
                           )
                         )}
+
+                        {!gone &&
+                          it.stockQty != null &&
+                          it.qty > it.stockQty && (
+                            <p className="mt-1 text-xs font-medium text-amber-700">
+                              Only {it.stockQty} in stock. We’ll confirm what we
+                              can supply on WhatsApp.
+                            </p>
+                          )}
                       </div>
                     </div>
 

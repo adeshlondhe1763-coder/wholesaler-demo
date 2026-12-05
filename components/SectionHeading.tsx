@@ -35,9 +35,9 @@ export default function SectionHeading({
       {href && (
         <Link
           href={href}
-          className="text-sm font-semibold text-brand-700 hover:underline"
+          className="link-u arrow-nudge text-sm font-semibold text-brand-700"
         >
-          {linkLabel} →
+          {linkLabel} <span className="arrow">→</span>
         </Link>
       )}
     </div>

@@ -13,6 +13,7 @@ type AddToCartButtonProps = {
   regularPrice: number;
   category?: string | null;
   imageUrl?: string | null;
+  stockQty?: number | null;
 };
 
 export default function AddToCartButton({
@@ -25,6 +26,7 @@ export default function AddToCartButton({
   regularPrice,
   category,
   imageUrl,
+  stockQty,
 }: AddToCartButtonProps) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
@@ -47,6 +49,7 @@ export default function AddToCartButton({
       regularPrice,
       category: category ?? null,
       imageUrl: imageUrl ?? null,
+      stockQty: stockQty ?? null,
     });
     setAdded(true);
     if (timer.current) clearTimeout(timer.current);

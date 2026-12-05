@@ -2,8 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Reveal from "../../../components/Reveal";
-import { accents, careAreas, careSteps } from "../../../lib/care";
+import { careAreas, careSteps } from "../../../lib/care";
+import { accents } from "../../../lib/careTheme";
 import { shop } from "../../../lib/shop";
+
+export const instant = false;
 
 export function generateStaticParams() {
   return careAreas.map((a) => ({ slug: a.slug }));
@@ -51,84 +54,96 @@ export default async function CarePage({
   const a = accents[area.accent];
   const others = careAreas.filter((x) => x.slug !== area.slug);
   const index = careAreas.findIndex((x) => x.slug === area.slug);
+  const facts = [
+    "Doctor consultation",
+    "Medicines at the same address",
+    shop.hours[0]?.join(": "),
+  ].filter(Boolean) as string[];
 
   return (
-    <main className="mx-auto flex w-full max-w-360 flex-col gap-10 px-4 py-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-360 flex-col gap-8 px-4 py-6 sm:px-6">
       <nav aria-label="Breadcrumb" className="text-xs text-stone-500">
-        <Link href="/" className="hover:underline">
+        <Link href="/" className="link-u">
           Home
         </Link>{" "}
         / <span>Areas of care</span> /{" "}
         <span className="text-stone-700">{area.title}</span>
       </nav>
 
-      <section
-        className={`relative overflow-hidden rounded-3xl bg-linear-to-br ${a.card} text-white`}
-      >
+      <section className="relative isolate overflow-hidden rounded-2xl bg-stone-900 text-white shadow-lg">
+        {area.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={area.image}
+            alt=""
+            className="kenburns absolute inset-0 -z-10 size-full object-cover"
+          />
+        ) : (
+          <div className={`absolute inset-0 -z-10 bg-linear-to-br ${a.card}`} />
+        )}
+        <div className="absolute inset-0 -z-10 bg-linear-to-r from-black/85 via-black/55 to-black/10" />
+        <div className="absolute inset-0 -z-10 bg-linear-to-t from-black/50 to-transparent" />
+        <div
+          className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full opacity-50 blur-3xl"
+          style={{ background: a.glow }}
+        />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -right-4 -top-10 select-none font-display text-[16rem] leading-none text-white/10"
+          className="pointer-events-none absolute -right-2 -top-8 select-none font-display text-[10rem] leading-none text-white/10"
         >
           {String(index + 1).padStart(2, "0")}
         </span>
-        <div className="pointer-events-none absolute -bottom-20 -left-20 size-72 rounded-full bg-white/10 blur-3xl" />
-        <div className="relative grid items-center gap-8 px-6 py-10 sm:px-12 sm:py-14 lg:grid-cols-[1.2fr_0.8fr]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
+
+        <div className="relative px-6 py-10 sm:px-10 sm:py-14">
+          <div className="max-w-2xl">
+            <span
+              className={`inline-block rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] ring-1 ${a.chip}`}
+            >
               Areas of care
-            </p>
-            <h1 className="mt-3 font-display text-4xl font-semibold leading-tight sm:text-5xl">
+            </span>
+            <h1 className="mt-4 font-display text-4xl font-semibold leading-tight sm:text-5xl">
               {area.title}
             </h1>
-            <p className="mt-4 max-w-xl text-base text-white/90 sm:text-lg">
+            <span className={`mt-4 block h-1 w-14 rounded-full ${a.bar}`} />
+            <p className="mt-4 max-w-xl text-base text-white/85 sm:text-lg">
               {area.short}
             </p>
+
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/contact"
-                className="btn-shine rounded-full bg-gold-400 px-6 py-3 text-sm font-semibold text-stone-900 hover:bg-gold-500"
+                className="btn-shine rounded-full bg-gold-400 px-6 py-2.5 text-sm font-semibold text-stone-900 hover:bg-gold-500"
               >
                 Book a consultation
               </Link>
               <a
                 href={`tel:${shop.phoneTel}`}
-                className="rounded-full border border-white/40 px-6 py-3 text-sm font-semibold hover:bg-white/10"
+                className="rounded-full border border-white/40 px-6 py-2.5 text-sm font-semibold hover:bg-white/10"
               >
                 Call {shop.phoneDisplay}
               </a>
             </div>
-          </div>
-          <div className="hidden lg:block">
-            {area.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={area.image}
-                alt={area.title}
-                className="aspect-4/3 w-full rounded-2xl border border-white/20 object-cover shadow-2xl"
-              />
-            ) : (
-              <svg
-                viewBox="0 0 200 150"
-                className="mx-auto w-full max-w-sm text-white/25"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                aria-hidden="true"
-              >
-                <circle cx="100" cy="75" r="62" />
-                <circle cx="100" cy="75" r="42" />
-                <circle cx="100" cy="75" r="22" />
-                <path d="M62 112c0-30 18-52 56-52 0 38-22 56-52 56" />
-                <path d="M62 112c10-18 22-30 38-38" />
-              </svg>
-            )}
+
+            <ul className="mt-6 flex flex-wrap gap-2">
+              {facts.map((f) => (
+                <li
+                  key={f}
+                  className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/90 ring-1 ring-white/15 backdrop-blur"
+                >
+                  {f}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
 
       <Reveal>
-        <section className="mx-auto max-w-3xl text-center">
-          <p className="font-display text-2xl leading-snug text-stone-800 sm:text-3xl">
+        <section className="mx-auto max-w-3xl py-4 text-center">
+          <span
+            className={`mx-auto mb-5 block h-1 w-12 rounded-full ${a.bar}`}
+          />
+          <p className="font-display text-xl leading-relaxed text-stone-800 sm:text-2xl">
             {area.intro}
           </p>
         </section>
@@ -141,7 +156,7 @@ export default async function CarePage({
         <div className="mt-6 grid gap-5 md:grid-cols-3">
           {careSteps.map((s, i) => (
             <Reveal key={s.title} delay={i * 100}>
-              <div className="h-full rounded-2xl border border-stone-200 bg-white p-6">
+              <div className="h-full rounded-2xl border border-stone-200 bg-white p-6 transition hover:-translate-y-1 hover:shadow-lg">
                 <span
                   className={`flex size-10 items-center justify-center rounded-full ${a.soft} font-display text-lg font-semibold ${a.text}`}
                 >
@@ -162,7 +177,7 @@ export default async function CarePage({
           </h2>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2">
             {area.discuss.map((d) => (
-              <li key={d} className={`flex gap-3 text-stone-800 ${a.text}`}>
+              <li key={d} className={`flex gap-3 ${a.text}`}>
                 <Tick />
                 <span className="text-stone-800">{d}</span>
               </li>

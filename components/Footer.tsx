@@ -24,32 +24,7 @@ export default function Footer() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:26px_26px]" />
 
       <div className="relative mx-auto max-w-360 px-4 pt-14 sm:px-6">
-        <div className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-linear-to-r from-gold-500 to-gold-400 p-6 text-stone-900 sm:flex-row sm:items-center sm:p-8">
-          <div>
-            <h2 className="font-display text-2xl font-semibold sm:text-3xl">
-              Need a medicine or advice?
-            </h2>
-            <p className="mt-1 text-sm text-stone-800">
-              Call us, visit the clinic, or send your order on WhatsApp.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <a
-              href={`tel:${shop.phoneTel}`}
-              className="btn-shine rounded-full bg-stone-900 px-6 py-3 text-sm font-semibold text-white hover:bg-stone-800"
-            >
-              Call {shop.phoneDisplay}
-            </a>
-            <Link
-              href="/contact"
-              className="rounded-full border border-stone-900/30 px-6 py-3 text-sm font-semibold hover:bg-white/30"
-            >
-              Contact us
-            </Link>
-          </div>
-        </div>
-
-        <div className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1fr_1.2fr]">
+        <div className="grid gap-10 pb-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1fr_1.2fr]">
           <div>
             <div className="flex items-center gap-3">
               <span className="flex size-11 items-center justify-center rounded-full bg-white/10 text-gold-400">

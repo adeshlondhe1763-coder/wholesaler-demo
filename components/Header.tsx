@@ -22,19 +22,19 @@ export default function Header() {
         <div className="mx-auto flex max-w-360 items-center justify-between px-4 py-1.5 text-xs sm:px-6">
           <span>Wholesale and retail homeopathic medicines</span>
           <div className="flex items-center gap-4">
-            <a href={`tel:${shop.phoneTel}`} className="hover:underline">
+            <a href={`tel:${shop.phoneTel}`} className="link-u">
               Call {shop.phoneDisplay}
             </a>
             <span aria-hidden="true" className="text-stone-500">
               |
             </span>
-            <Link href="/reviews" className="hover:underline">
+            <Link href="/reviews" className="link-u">
               Reviews
             </Link>
             <span aria-hidden="true" className="text-stone-500">
               |
             </span>
-            <Link href="/contact" className="hover:underline">
+            <Link href="/contact" className="link-u">
               Help
             </Link>
           </div>
@@ -103,7 +103,7 @@ export default function Header() {
               <Link
                 key={l.href}
                 href={l.href}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 ${
+                className={`nav-link whitespace-nowrap rounded-full px-3 py-1.5 ${
                   active
                     ? "bg-brand-100 text-brand-800"
                     : "text-stone-700 hover:bg-stone-100 hover:text-brand-700"
