@@ -19,7 +19,7 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 shadow-sm">
       <div className="hidden bg-stone-900 text-stone-200 md:block">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5 text-xs sm:px-6">
+        <div className="mx-auto flex max-w-360 items-center justify-between px-4 py-1.5 text-xs sm:px-6">
           <span>Wholesale and retail homeopathic medicines</span>
           <div className="flex items-center gap-4">
             <a href={`tel:${shop.phoneTel}`} className="hover:underline">
@@ -42,7 +42,7 @@ export default function Header() {
       </div>
 
       <div className="bg-gradient-to-r from-brand-800 to-accent-700 text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:gap-6">
+        <div className="mx-auto flex max-w-360 flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:gap-6">
           <Link href="/" className="flex shrink-0 items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
               <LeafIcon className="h-5 w-5" />
@@ -94,7 +94,7 @@ export default function Header() {
       </div>
 
       <nav aria-label="Primary" className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-2 text-sm font-medium sm:px-6">
+        <div className="justify-center mx-auto flex max-w-360 items-center gap-1 overflow-x-auto px-4 py-2 text-sm font-medium sm:px-6">
           {nav.map((l) => {
             const active =
               !l.href.includes("?") &&

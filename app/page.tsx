@@ -2,11 +2,13 @@ import Link from "next/link";
 import { supabase } from "../lib/supabase";
 import { shop } from "../lib/shop";
 import { isSaleActive } from "../lib/pricing";
+import { accents, careAreas } from "../lib/care";
 import ProductCard, { type ProductCardData } from "../components/ProductCard";
 import HeroCarousel from "../components/HeroCarousel";
 import ScrollRow from "../components/ScrollRow";
 import SectionHeading from "../components/SectionHeading";
 import Reveal from "../components/Reveal";
+import Countdown from "../components/Countdown";
 import {
   ChatIcon,
   LeafIcon,
@@ -19,34 +21,8 @@ export const instant = false;
 const cols =
   "id, name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, image_url";
 
-// The doctor must approve this wording. Never name diseases from the 1954 Act's schedule
-// (cancer, diabetes, cataract, heart disease and so on) and never write "cure" or "guaranteed".
-const areas = [
-  {
-    title: "Skin & Hair",
-    text: "Consultation and homeopathic medicines for everyday skin and hair concerns.",
-  },
-  {
-    title: "Digestive Health",
-    text: "Support for common digestive complaints, chosen after consultation.",
-  },
-  {
-    title: "Women’s Health",
-    text: "Individual consultation for women at every stage of life.",
-  },
-  {
-    title: "Children’s Health",
-    text: "Gentle homeopathic care for children, with the doctor’s guidance.",
-  },
-  {
-    title: "Cough, Cold & Allergy",
-    text: "Medicines for seasonal complaints and common respiratory troubles.",
-  },
-  {
-    title: "Joint & Muscle Comfort",
-    text: "Homeopathic options for everyday aches, strains and stiffness.",
-  },
-];
+// Shows six cards across on wide screens, and scrolls for more
+const rowItem = "w-40 shrink-0 snap-start sm:w-44 lg:w-[calc((100%-5rem)/6)]";
 
 export default async function HomePage() {
   const [saleRes, newRes, brandRes, settingsRes] = await Promise.all([
@@ -55,14 +31,14 @@ export default async function HomePage() {
       .select(cols)
       .not("sale_price", "is", null)
       .eq("in_stock", true)
-      .order("sale_ends_at", { ascending: false })
+      .order("sale_ends_at", { ascending: true })
       .limit(40),
     supabase
       .from("products")
       .select(cols)
       .eq("in_stock", true)
       .order("created_at", { ascending: false })
-      .limit(10),
+      .limit(12),
     supabase.from("product_brands").select("brand").order("brand"),
     supabase
       .from("settings")
@@ -88,7 +64,7 @@ export default async function HomePage() {
   const newProducts = (newRes.data ?? []) as ProductCardData[];
   const saleProducts = ((saleRes.data ?? []) as ProductCardData[])
     .filter((p) => isSaleActive(p.sale_price, p.sale_ends_at))
-    .slice(0, 10);
+    .slice(0, 12);
 
   const maxOff = saleProducts.reduce(
     (max, p) =>
@@ -98,6 +74,13 @@ export default async function HomePage() {
       ),
     0,
   );
+  const soonest = saleProducts.reduce<string | null>((min, p) => {
+    if (!p.sale_ends_at) return min;
+    return !min || new Date(p.sale_ends_at) < new Date(min)
+      ? p.sale_ends_at
+      : min;
+  }, null);
+
   const showSale = showPrices && saleProducts.length > 0;
   const brandList = brands.length ? brands : shop.brands;
 
@@ -129,7 +112,7 @@ export default async function HomePage() {
   ];
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-14 px-4 py-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-360 flex-col gap-12 px-4 py-6 sm:px-6">
       <h1 className="sr-only">{shop.name}</h1>
 
       {settings.sale_banner_on && settings.sale_banner?.trim() && (
@@ -140,10 +123,12 @@ export default async function HomePage() {
 
       <HeroCarousel maxOff={showSale ? maxOff : 0} brands={brandList} />
 
-      <section className="grid gap-6 rounded-2xl border border-stone-200 bg-white p-6 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-5 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
         {trust.map((t) => (
           <div key={t.title} className="flex gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-full ${t.tint}">
+            <div
+              className={`flex size-11 shrink-0 items-center justify-center rounded-full ${t.tint}`}
+            >
               {t.icon}
             </div>
             <div>
@@ -157,20 +142,40 @@ export default async function HomePage() {
       {showSale && (
         <section
           id="offers"
-          className="scroll-mt-40 rounded-3xl border border-cream-200 bg-cream-100 p-6 sm:p-8"
+          className="scroll-mt-40 rounded-3xl border border-cream-200 bg-cream-100 p-5 sm:p-7"
         >
-          <SectionHeading
-            eyebrow="Limited-time offers"
-            eyebrowClass="text-coral-600"
-            title="Today’s special offers"
-            subtitle="Discounted medicines. Prices return to normal when an offer ends."
-            href="/products?view=sale"
-            linkLabel="See all offers"
-          />
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="relative flex size-2.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-coral-500 opacity-75" />
+                  <span className="relative inline-flex size-2.5 rounded-full bg-coral-600" />
+                </span>
+                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-coral-600">
+                  Limited-time offers
+                </span>
+              </div>
+              <h2 className="mt-1 font-display text-2xl font-semibold text-stone-900 sm:text-3xl">
+                Today’s special offers
+              </h2>
+              <p className="mt-1 text-sm text-stone-600">
+                Prices return to normal when an offer ends.
+              </p>
+            </div>
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              {soonest && <Countdown endsAt={soonest} />}
+              <Link
+                href="/products?view=sale"
+                className="text-sm font-semibold text-brand-700 hover:underline"
+              >
+                See all offers →
+              </Link>
+            </div>
+          </div>
           <div className="mt-6">
             <ScrollRow label="offers">
               {saleProducts.map((p) => (
-                <li key={p.id} className="w-52 shrink-0 snap-start sm:w-60">
+                <li key={p.id} className={rowItem}>
                   <ProductCard product={p} showPrices={showPrices} />
                 </li>
               ))}
@@ -191,9 +196,9 @@ export default async function HomePage() {
               <li key={b} className="shrink-0 snap-start">
                 <Link
                   href={`/products?brand=${encodeURIComponent(b)}`}
-                  className="flex w-44 flex-col items-center gap-3 rounded-2xl border border-stone-200 bg-white p-5 text-center hover:border-brand-600"
+                  className="group flex w-40 flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-white p-4 text-center transition hover:-translate-y-1 hover:border-brand-600 hover:shadow-lg"
                 >
-                  <span className="flex size-14 items-center justify-center rounded-full bg-linear-to-br from-brand-700 to-accent-700 font-display text-xl font-semibold text-white">
+                  <span className="flex size-12 items-center justify-center rounded-full bg-linear-to-br from-brand-700 to-accent-700 font-display text-lg font-semibold text-white transition group-hover:scale-110">
                     {b.slice(0, 2).toUpperCase()}
                   </span>
                   <span className="text-sm font-semibold text-stone-900">
@@ -210,6 +215,7 @@ export default async function HomePage() {
       <section>
         <SectionHeading
           eyebrow="Just added"
+          eyebrowClass="text-indigo-600"
           title="Recently added medicines"
           subtitle="The latest additions to our range."
           href="/products?view=new"
@@ -218,7 +224,7 @@ export default async function HomePage() {
         <div className="mt-6">
           <ScrollRow label="new medicines">
             {newProducts.map((p) => (
-              <li key={p.id} className="w-52 shrink-0 snap-start sm:w-60">
+              <li key={p.id} className={rowItem}>
                 <ProductCard product={p} showPrices={showPrices} />
               </li>
             ))}
@@ -226,61 +232,46 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="grid overflow-hidden rounded-3xl bg-linear-to-br from-brand-900 to-brand-800 text-white md:grid-cols-2">
-        <div className="p-8 sm:p-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
-            Visit us
-          </p>
-          <h2 className="mt-3 font-display text-3xl font-semibold sm:text-4xl">
-            Our clinic and pharmacy
-          </h2>
-          <p className="mt-4 text-emerald-50">{shop.doctor}</p>
-          <p className="mt-2 text-sm text-emerald-100/90">{shop.address}</p>
-          <Link
-            href="/contact"
-            className="mt-6 inline-block rounded-full bg-white px-6 py-3 text-sm font-semibold text-brand-900 hover:bg-brand-50"
-          >
-            Get directions and contact
-          </Link>
-        </div>
-        <div className="bg-black/10 p-8 sm:p-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
-            Clinic hours
-          </p>
-          <ul className="mt-4 space-y-3 text-sm">
-            {shop.hours.map(([day, time]) => (
-              <li
-                key={day}
-                className="flex justify-between gap-4 border-b border-white/10 pb-3 last:border-0"
-              >
-                <span className="text-emerald-100">{day}</span>
-                <span className="font-semibold">{time}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
       <section>
         <SectionHeading
           eyebrow="Consultation"
           title="Areas of care"
-          subtitle="Homeopathic treatment is chosen individually after consultation with our doctor."
+          subtitle="Tap an area to see how we approach it."
         />
-        <div className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-          {areas.map((a, i) => (
-            <Reveal key={a.title} delay={i * 70}>
-              <div className="border-t border-stone-300 pt-5">
-                <p className="font-display text-sm text-gold-600">
-                  {String(i + 1).padStart(2, "0")}
-                </p>
-                <h3 className="mt-2 text-lg font-semibold text-stone-900">
-                  {a.title}
-                </h3>
-                <p className="mt-1 text-sm text-stone-600">{a.text}</p>
-              </div>
-            </Reveal>
-          ))}
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {careAreas.map((c, i) => {
+            const a = accents[c.accent];
+            return (
+              <Reveal key={c.slug} delay={i * 70} className="h-full">
+                <Link
+                  href={`/care/${c.slug}`}
+                  className={`group relative block h-full overflow-hidden rounded-2xl bg-linear-to-br ${a.card} p-6 text-white transition duration-300 hover:-translate-y-1 hover:shadow-2xl`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-2 -top-4 select-none font-display text-[7rem] leading-none text-white/10 transition duration-500 group-hover:scale-110 group-hover:text-white/20"
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <div className="pointer-events-none absolute -bottom-10 -left-10 size-40 rounded-full bg-white/10 blur-2xl" />
+                  <div className="relative flex h-full min-h-44 flex-col">
+                    <h3 className="font-display text-2xl font-semibold">
+                      {c.title}
+                    </h3>
+                    <p className="mt-2 max-w-xs text-sm text-white/85">
+                      {c.short}
+                    </p>
+                    <span className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-gold-400">
+                      Explore
+                      <span className="transition-transform duration-300 group-hover:translate-x-1.5">
+                        →
+                      </span>
+                    </span>
+                  </div>
+                </Link>
+              </Reveal>
+            );
+          })}
         </div>
       </section>
     </main>

@@ -30,7 +30,7 @@ type PosterSlide = {
 function Mini({ item }: { item: PosterItem }) {
   const look = (item.category && looks[item.category]) || looks.Dilutions;
   return (
-    <div className="w-24 shrink-0 lg:w-28">
+    <div className="w-16 shrink-0 lg:w-20">
       <Illustration
         look={look}
         name={item.name}
@@ -104,7 +104,7 @@ export default function ProductsPoster({
       {...rootProps}
       aria-roledescription="carousel"
       aria-label="Featured medicines"
-      className="relative h-52 overflow-hidden rounded-2xl sm:h-44"
+      className="relative h-40 overflow-hidden rounded-2xl sm:h-32"
     >
       {slides.map((s, i) => {
         const active = i === index;
@@ -123,7 +123,7 @@ export default function ProductsPoster({
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-400">
                   {s.eyebrow}
                 </p>
-                <h2 className="mt-1 font-display text-3xl font-semibold leading-tight sm:text-4xl">
+                <h2 className="mt-1 font-display text-2xl font-semibold leading-tight sm:text-3xl">
                   {s.title}
                 </h2>
                 <p className="mt-1 line-clamp-1 max-w-md text-sm text-white/85">
@@ -131,7 +131,7 @@ export default function ProductsPoster({
                 </p>
                 <Link
                   href={s.href}
-                  className="mt-3 inline-block rounded-full bg-gold-400 px-5 py-2 text-sm font-semibold text-stone-900 hover:bg-gold-500"
+                  className="btn-shine mt-2 inline-block rounded-full bg-gold-400 px-4 py-1.5 text-xs font-semibold text-stone-900 hover:bg-gold-500"
                 >
                   {s.cta}
                 </Link>

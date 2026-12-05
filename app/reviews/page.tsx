@@ -5,7 +5,7 @@ export const metadata = { title: "Customer reviews" };
 
 export default function ReviewsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-4 py-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-360 flex-col gap-10 px-4 py-6 sm:px-6">
       <PageHero
         tone="gold"
         eyebrow="Kind words"

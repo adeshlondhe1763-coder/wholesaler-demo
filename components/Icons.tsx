@@ -104,3 +104,13 @@ export function ClockIcon({ className = "h-6 w-6" }: P) {
     </svg>
   );
 }
+
+export function CartIcon({ className = "h-6 w-6" }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3 4h2.2l2.1 10.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L20.5 8H6.2" />
+      <circle cx="9.5" cy="20" r="1.3" />
+      <circle cx="17" cy="20" r="1.3" />
+    </svg>
+  );
+}

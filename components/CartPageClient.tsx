@@ -5,27 +5,34 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { isSaleActive, rupees } from "../lib/pricing";
 import { MAX_CART_ITEMS, useCart, type CartItem } from "./CartProvider";
+import { Illustration, looks } from "./ProductThumb";
+import { CartIcon } from "./Icons";
 
 type Props = { whatsappNumber: string | null; showPrices: boolean };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-function BottleTile() {
+function CartThumb({ item }: { item: CartItem }) {
+  const look = (item.category && looks[item.category]) || looks.Dilutions;
   return (
-    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 sm:h-20 sm:w-20">
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.7}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-8 w-8"
-        aria-hidden="true"
-      >
-        <path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V3z" />
-        <path d="M7 13h10" />
-      </svg>
+    <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#e1e9e4_100%)] sm:size-20">
+      {item.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={item.imageUrl}
+          alt={item.name}
+          className="size-full object-contain p-1 mix-blend-multiply"
+        />
+      ) : (
+        <Illustration
+          look={look}
+          name={item.name}
+          brand={item.brand ?? ""}
+          potency={item.potency ?? ""}
+          backdrop={false}
+          className="size-full"
+        />
+      )}
     </div>
   );
 }
@@ -213,19 +220,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
     return (
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand-50 text-brand-700">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.7}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-10 w-10"
-            aria-hidden="true"
-          >
-            <path d="M5 8h14l1 13H4L5 8Z" />
-            <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-          </svg>
+          <CartIcon className="size-10" />
         </div>
         <h1 className="mt-6 text-2xl font-semibold text-stone-900">
           Your cart is empty
@@ -294,7 +289,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                   >
                     <div className="flex gap-4">
                       <div className={gone ? "opacity-50" : ""}>
-                        <BottleTile />
+                        <CartThumb item={it} />
                       </div>
                       <div className="min-w-0 flex-1">
                         {it.brand && (

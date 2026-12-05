@@ -10,7 +10,7 @@ export default function ContactPage() {
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.mapQuery)}`;
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-360 flex-col gap-8 px-4 py-6 sm:px-6">
       <header>
         <nav aria-label="Breadcrumb" className="text-xs text-stone-500">
           <Link href="/" className="hover:underline">

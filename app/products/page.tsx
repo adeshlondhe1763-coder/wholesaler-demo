@@ -211,7 +211,7 @@ export default async function ProductsPage({
     "flex size-10 items-center justify-center rounded-full border text-sm font-medium";
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto flex w-full max-w-360 flex-col gap-6 px-4 py-6 sm:px-6">
       {settings.sale_banner_on && settings.sale_banner?.trim() && (
         <div className="rounded-xl bg-amber-100 px-4 py-3 text-center text-sm font-medium text-amber-900">
           {settings.sale_banner}
@@ -334,7 +334,7 @@ export default async function ProductsPage({
           </Link>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {products.map((product) => (
             <li key={product.id}>
               <ProductCard

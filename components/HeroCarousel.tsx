@@ -19,26 +19,26 @@ type Slide = {
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
+    <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-gold-400">
       {children}
     </p>
   );
 }
 function Headline({ children }: { children: ReactNode }) {
   return (
-    <h2 className="mt-4 font-display text-4xl font-semibold leading-[1.05] text-white sm:text-5xl lg:text-6xl">
+    <h2 className="mt-2 font-display text-2xl font-semibold leading-[1.1] text-white sm:text-3xl lg:text-4xl">
       {children}
     </h2>
   );
 }
 function Gold() {
-  return <span className="mt-6 block h-1 w-16 rounded-full bg-gold-500" />;
+  return <span className="mt-3 block h-1 w-12 rounded-full bg-gold-500" />;
 }
 function Primary({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="rounded-full bg-gold-400 px-7 py-3 text-sm font-semibold text-stone-900 shadow-lg hover:bg-gold-500"
+      className="btn-shine rounded-full bg-gold-400 px-5 py-2 text-sm font-semibold text-stone-900 shadow-lg hover:bg-gold-500"
     >
       {children}
     </Link>
@@ -48,7 +48,7 @@ function Ghost({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="rounded-full border border-white/40 px-7 py-3 text-sm font-semibold text-white hover:bg-white/10"
+      className="rounded-full border border-white/40 px-5 py-2 text-sm font-semibold text-white hover:bg-white/10"
     >
       {children}
     </Link>
@@ -58,7 +58,7 @@ function Ghost({ href, children }: { href: string; children: ReactNode }) {
 export function BottleTrio() {
   const b = shop.brands;
   return (
-    <div className="relative mx-auto h-72 w-full max-w-md">
+    <div className="relative mx-auto h-52 w-full max-w-sm">
       <div className="absolute left-0 top-[22%] w-[46%] -rotate-6 drop-shadow-2xl">
         <Illustration
           look={looks["Mother Tinctures"]}
@@ -97,7 +97,7 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-5"
+      className="size-4"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -128,10 +128,10 @@ export default function HeroCarousel({
           <Eyebrow>{shop.name}</Eyebrow>
           <Headline>Homeopathic medicines, close to home</Headline>
           <Gold />
-          <p className="mt-5 max-w-md text-base text-emerald-50/90 sm:text-lg">
+          <p className="mt-3 max-w-md text-sm text-emerald-50/90 sm:text-base">
             {shop.tagline}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Primary href="/products">Browse medicines</Primary>
             <Ghost href="/contact">Visit our clinic</Ghost>
           </div>
@@ -148,18 +148,17 @@ export default function HeroCarousel({
             body: (
               <>
                 <Eyebrow>Limited-time offers</Eyebrow>
-                <p className="mt-4 text-sm font-semibold uppercase tracking-[0.3em] text-white/90">
+                <p className="mt-2 text-xs font-semibold uppercase tracking-[0.3em] text-white/90">
                   Up to
                 </p>
-                <p className="font-display text-[6rem] font-semibold leading-none text-white sm:text-[9rem]">
+                <p className="font-display text-[3.5rem] font-semibold leading-none text-white sm:text-[5rem]">
                   {maxOff}
                   <span className="text-gold-400">%</span>
                 </p>
-                <p className="text-xl text-white sm:text-2xl">
+                <p className="text-base text-white sm:text-lg">
                   off on selected medicines
                 </p>
-                <Gold />
-                <div className="mt-6 flex flex-wrap gap-3">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <Primary href="#offers">See today’s offers</Primary>
                 </div>
               </>
@@ -177,32 +176,31 @@ export default function HeroCarousel({
           <Eyebrow>Clinic and pharmacy</Eyebrow>
           <Headline>See the doctor. Collect your medicines.</Headline>
           <Gold />
-          <p className="mt-5 max-w-md text-base text-stone-200 sm:text-lg">
+          <p className="mt-3 max-w-md text-sm text-stone-200 sm:text-base">
             {shop.doctor}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Primary href="/contact">Get directions</Primary>
             <Ghost href="/reviews">Read reviews</Ghost>
           </div>
         </>
       ),
       art: (
-        <div className="glass-card mx-auto w-full max-w-sm rounded-2xl p-6 text-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
+        <div className="glass-card mx-auto w-full max-w-xs rounded-2xl p-5 text-white">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-gold-400">
             Clinic hours
           </p>
-          <ul className="mt-4 space-y-3 text-sm">
+          <ul className="mt-3 space-y-2 text-sm">
             {shop.hours.map(([day, time]) => (
               <li
                 key={day}
-                className="flex justify-between gap-4 border-b border-white/10 pb-3 last:border-0 last:pb-0"
+                className="flex justify-between gap-4 border-b border-white/10 pb-2 last:border-0 last:pb-0"
               >
                 <span className="text-stone-200">{day}</span>
                 <span className="font-semibold">{time}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-5 text-xs text-stone-300">{shop.address}</p>
         </div>
       ),
     },
@@ -215,17 +213,17 @@ export default function HeroCarousel({
           <Eyebrow>Easy ordering</Eyebrow>
           <Headline>Order in three simple steps</Headline>
           <Gold />
-          <p className="mt-5 max-w-md text-base text-indigo-50/90 sm:text-lg">
-            No payment on the website. We confirm availability, price and
-            delivery with you on WhatsApp.
+          <p className="mt-3 max-w-md text-sm text-indigo-50/90 sm:text-base">
+            No payment on the website. We confirm everything with you on
+            WhatsApp.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Primary href="/products">Start shopping</Primary>
           </div>
         </>
       ),
       art: (
-        <ol className="mx-auto w-full max-w-sm space-y-3">
+        <ol className="mx-auto w-full max-w-xs space-y-2">
           {[
             "Browse and add to your cart",
             "Send your cart on WhatsApp",
@@ -233,9 +231,9 @@ export default function HeroCarousel({
           ].map((t, i) => (
             <li
               key={t}
-              className="glass-card flex items-center gap-4 rounded-2xl p-4 text-white"
+              className="glass-card flex items-center gap-3 rounded-xl p-3 text-white"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold-400 font-display text-lg font-semibold text-stone-900">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gold-400 font-display text-base font-semibold text-stone-900">
                 {i + 1}
               </span>
               <span className="text-sm font-medium">{t}</span>
@@ -253,18 +251,18 @@ export default function HeroCarousel({
           <Eyebrow>Our brands</Eyebrow>
           <Headline>The brands we stock</Headline>
           <Gold />
-          <div className="mt-6 flex max-w-md flex-wrap gap-2">
+          <div className="mt-3 flex max-w-md flex-wrap gap-2">
             {brands.slice(0, 8).map((b) => (
               <Link
                 key={b}
                 href={`/products?brand=${encodeURIComponent(b)}`}
-                className="rounded-full border border-white/30 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/10"
+                className="rounded-full border border-white/30 px-3 py-1 text-sm font-medium text-white hover:bg-white/10"
               >
                 {b}
               </Link>
             ))}
           </div>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Primary href="#brands">Shop by brand</Primary>
           </div>
         </>
@@ -277,7 +275,7 @@ export default function HeroCarousel({
     useAutoAdvance(slides.length, INTERVAL);
 
   const ctl =
-    "absolute z-20 flex size-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25";
+    "absolute z-20 flex items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25";
 
   return (
     <section
@@ -285,7 +283,7 @@ export default function HeroCarousel({
       {...rootProps}
       aria-roledescription="carousel"
       aria-label="Featured highlights"
-      className="relative h-120 overflow-hidden rounded-3xl lg:h-130"
+      className="relative h-72 overflow-hidden rounded-2xl sm:h-80"
     >
       {slides.map((s, i) => {
         const active = i === index;
@@ -310,13 +308,12 @@ export default function HeroCarousel({
                 <div className="absolute inset-0 bg-linear-to-r from-brand-900/95 via-brand-900/75 to-brand-900/25 max-lg:to-brand-900/70" />
               </>
             )}
-            <div className="pointer-events-none absolute -right-28 -top-28 size-112 rounded-full border border-white/10" />
-            <div className="pointer-events-none absolute -right-10 -top-10 size-72 rounded-full border border-white/10" />
+            <div className="pointer-events-none absolute -right-20 -top-20 size-72 rounded-full border border-white/10" />
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:24px_24px]" />
 
-            <div className="relative mx-auto grid h-full max-w-7xl items-center gap-6 px-6 py-10 sm:px-14 lg:grid-cols-[1.1fr_0.9fr] lg:px-20">
+            <div className="relative mx-auto grid h-full max-w-360 items-center gap-6 px-6 py-6 sm:px-12 lg:grid-cols-[1.2fr_0.8fr] lg:px-16">
               <div
-                className={`transition-all delay-200 duration-700 ${active ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
+                className={`transition-all delay-200 duration-700 ${active ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"}`}
               >
                 {s.body}
               </div>
@@ -332,7 +329,7 @@ export default function HeroCarousel({
         type="button"
         aria-label="Previous slide"
         onClick={() => go(index - 1)}
-        className={`${ctl} left-3 top-1/2 hidden -translate-y-1/2 sm:flex`}
+        className={`${ctl} left-3 top-1/2 hidden size-9 -translate-y-1/2 sm:flex`}
       >
         <Chevron dir="left" />
       </button>
@@ -340,21 +337,21 @@ export default function HeroCarousel({
         type="button"
         aria-label="Next slide"
         onClick={() => go(index + 1)}
-        className={`${ctl} right-3 top-1/2 hidden -translate-y-1/2 sm:flex`}
+        className={`${ctl} right-3 top-1/2 hidden size-9 -translate-y-1/2 sm:flex`}
       >
         <Chevron dir="right" />
       </button>
 
-      <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-2">
+      <div className="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-2">
         {slides.map((s, i) => (
           <button
             key={s.key}
             type="button"
             onClick={() => go(i)}
             aria-label={`Show slide ${i + 1}: ${s.label}`}
-            className="flex h-6 items-center"
+            className="flex h-5 items-center"
           >
-            <span className="block h-1 w-8 overflow-hidden rounded-full bg-white/30 sm:w-12">
+            <span className="block h-1 w-8 overflow-hidden rounded-full bg-white/30 sm:w-10">
               {i === index && (
                 <span
                   key={tick}
@@ -378,11 +375,11 @@ export default function HeroCarousel({
         type="button"
         aria-label={paused ? "Play slideshow" : "Pause slideshow"}
         onClick={togglePause}
-        className={`${ctl} bottom-3 right-3 size-9`}
+        className={`${ctl} bottom-2 right-3 size-7`}
       >
         <svg
           viewBox="0 0 24 24"
-          className="size-4"
+          className="size-3.5"
           fill="currentColor"
           aria-hidden="true"
         >

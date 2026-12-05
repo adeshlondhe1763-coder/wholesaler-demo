@@ -14,9 +14,9 @@ export default function ReviewForm({ onClose }: { onClose: () => void }) {
   const [type, setType] = useState("Customer");
   const [body, setBody] = useState("");
   const [trap, setTrap] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "done" | "error">(
-    "idle",
-  );
+  const [state, setState] = useState<
+    "idle" | "sending" | "done" | "error" | "wait"
+  >("idle");
   const [sentRating, setSentRating] = useState(0);
 
   useEffect(() => {
@@ -44,22 +44,20 @@ export default function ReviewForm({ onClose }: { onClose: () => void }) {
     }
     try {
       const last = Number(localStorage.getItem("review-last") ?? 0);
-      if (Date.now() - last < 60000) {
-        setState("error");
+      if (Date.now() - last < 15000) {
+        setState("wait");
         return;
       }
     } catch {
       // Storage can be blocked, so the one-minute pause is skipped.
     }
     setState("sending");
-    const { error } = await supabase
-      .from("reviews")
-      .insert({
-        author: name.trim(),
-        rating,
-        body: body.trim(),
-        reviewer_type: type,
-      });
+    const { error } = await supabase.from("reviews").insert({
+      author: name.trim(),
+      rating,
+      body: body.trim(),
+      reviewer_type: type,
+    });
     if (error) {
       setState("error");
       return;
@@ -235,7 +233,14 @@ export default function ReviewForm({ onClose }: { onClose: () => void }) {
                 className="absolute left-[-9999px]"
               />
             </div>
-
+            {state === "wait" && (
+              <p
+                className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                role="alert"
+              >
+                Please wait a few seconds before sending another review.
+              </p>
+            )}
             {state === "error" && (
               <p
                 className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"

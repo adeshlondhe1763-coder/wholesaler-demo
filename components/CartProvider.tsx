@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CartIcon } from "./Icons";
 import {
   createContext,
   useCallback,
@@ -20,6 +21,8 @@ export type CartItem = {
   unitPrice: number;
   regularPrice: number;
   qty: number;
+  category?: string | null;
+  imageUrl?: string | null;
 };
 
 type NewCartItem = Omit<CartItem, "qty">;
@@ -228,21 +231,12 @@ export function CartIconLink() {
       className="relative rounded-full p-2 text-white hover:bg-white/15"
       href="/cart"
     >
-      <svg
-        aria-hidden="true"
-        className="h-6 w-6"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.8"
-        viewBox="0 0 24 24"
-      >
-        <path d="M5 8h14l1 13H4L5 8Z" />
-        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-      </svg>
+      <CartIcon className="size-6" />
       {totalCount > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold-400 px-1 text-xs font-semibold text-stone-900">
+        <span
+          key={totalCount}
+          className="badge-pop absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold-400 px-1 text-xs font-semibold text-stone-900"
+        >
           {totalCount}
         </span>
       )}
