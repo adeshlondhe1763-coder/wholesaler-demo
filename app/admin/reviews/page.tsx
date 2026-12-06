@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import AdminGuard from "../../../components/AdminGuard";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
+import Confirm from "../../../components/admin/Confirm";
+import {
+  Alert,
+  Badge,
+  Card,
+  Empty,
+  PageHeader,
+  btn,
+} from "../../../components/admin/ui";
 
 type Review = {
-  id: number | string;
+  id: number;
   author: string;
   rating: number;
   body: string;
@@ -13,254 +21,209 @@ type Review = {
   is_published: boolean;
   created_at: string;
 };
+type Tab = "pending" | "published" | "feedback";
 
-type ReviewFilter = "pending" | "private" | "published";
+export default function ReviewsAdmin() {
+  const [reviews, setReviews] = useState<Review[] | null>(null);
+  const [tab, setTab] = useState<Tab>("pending");
+  const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Review | null>(null);
+  const [busy, setBusy] = useState(false);
 
-const filters: Array<{ id: ReviewFilter; label: string }> = [
-  { id: "pending", label: "Pending" },
-  { id: "private", label: "Private feedback" },
-  { id: "published", label: "Published" },
-];
-
-export default function ReviewsPage() {
-  return (
-    <AdminGuard>
-      <ReviewsManager />
-    </AdminGuard>
-  );
-}
-
-function ReviewsManager() {
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [filter, setFilter] = useState<ReviewFilter>("pending");
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [busyIds, setBusyIds] = useState<Array<Review["id"]>>([]);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadReviews() {
-      try {
-        const { data, error } = await supabase
-          .from("reviews")
-          .select(
-            "id, author, rating, body, reviewer_type, is_published, created_at",
-          )
-          .order("created_at", { ascending: false });
-
-        if (!active) return;
-
-        if (error) {
-          setErrorMessage(error.message);
-        } else {
-          setReviews(data ?? []);
-          setErrorMessage("");
-        }
-      } catch (error) {
-        if (active) {
-          setErrorMessage(
-            error instanceof Error ? error.message : "Unable to load reviews.",
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    }
-
-    void loadReviews();
-
-    return () => {
-      active = false;
-    };
+  const load = useCallback(async () => {
+    const { data, error: err } = await supabase
+      .from("reviews")
+      .select(
+        "id, author, rating, body, reviewer_type, is_published, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (err) setError(err.message);
+    else setReviews((data ?? []) as Review[]);
   }, []);
 
-  const visibleReviews = reviews.filter((review) => {
-    if (filter === "pending") {
-      return !review.is_published && review.rating >= 4;
-    }
-    if (filter === "private") return review.rating <= 3;
-    return review.is_published;
-  });
+  useEffect(() => {
+    queueMicrotask(load);
+  }, [load]);
 
-  async function setPublished(review: Review, isPublished: boolean) {
-    setBusyIds((current) => [...current, review.id]);
-    setErrorMessage("");
+  const pending = (reviews ?? []).filter(
+    (r) => !r.is_published && r.rating >= 4,
+  );
+  const published = (reviews ?? []).filter((r) => r.is_published);
+  const feedback = (reviews ?? []).filter(
+    (r) => !r.is_published && r.rating <= 3,
+  );
+  const list =
+    tab === "pending" ? pending : tab === "published" ? published : feedback;
 
-    try {
-      const { error } = await supabase
-        .from("reviews")
-        .update({ is_published: isPublished })
-        .eq("id", review.id);
-
-      if (error) {
-        setErrorMessage(error.message);
-        return;
-      }
-
-      setReviews((current) =>
-        current.map((item) =>
-          item.id === review.id
-            ? { ...item, is_published: isPublished }
-            : item,
+  async function setPublished(r: Review, value: boolean) {
+    setError(null);
+    const { error: err } = await supabase
+      .from("reviews")
+      .update({ is_published: value })
+      .eq("id", r.id);
+    if (err) setError(err.message);
+    else
+      setReviews((rs) =>
+        (rs ?? []).map((x) =>
+          x.id === r.id ? { ...x, is_published: value } : x,
         ),
       );
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Unable to update review.",
-      );
-    } finally {
-      setBusyIds((current) => current.filter((id) => id !== review.id));
-    }
   }
 
-  async function deleteReview(review: Review) {
-    if (!window.confirm("Delete this review? This cannot be undone.")) return;
-
-    setBusyIds((current) => [...current, review.id]);
-    setErrorMessage("");
-
-    try {
-      const { error } = await supabase
-        .from("reviews")
-        .delete()
-        .eq("id", review.id);
-
-      if (error) {
-        setErrorMessage(error.message);
-        return;
-      }
-
-      setReviews((current) =>
-        current.filter((item) => item.id !== review.id),
-      );
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Unable to delete review.",
-      );
-    } finally {
-      setBusyIds((current) => current.filter((id) => id !== review.id));
-    }
+  async function remove() {
+    if (!deleteTarget) return;
+    setBusy(true);
+    const { error: err } = await supabase
+      .from("reviews")
+      .delete()
+      .eq("id", deleteTarget.id);
+    setBusy(false);
+    if (err) setError(err.message);
+    else setReviews((rs) => (rs ?? []).filter((x) => x.id !== deleteTarget.id));
+    setDeleteTarget(null);
   }
+
+  const tabs: [Tab, string, number][] = [
+    ["pending", "To approve", pending.length],
+    ["published", "Published", published.length],
+    ["feedback", "Private feedback", feedback.length],
+  ];
+
+  const hints: Record<Tab, string> = {
+    pending:
+      "Read each review and approve only people you recognise as real customers.",
+    published: "These reviews are visible on the website.",
+    feedback:
+      "Reviews rated 3 stars or lower are never shown publicly. Use them to follow up with customers.",
+  };
 
   return (
-    <section>
-      <h2 className="mb-4 text-xl font-semibold text-zinc-900">Reviews</h2>
+    <>
+      <PageHeader
+        title="Reviews"
+        subtitle="Moderate what customers say about the shop"
+      />
+      {error && (
+        <div className="mb-4">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      )}
 
-      <div aria-label="Review filters" className="mb-4 flex gap-2" role="tablist">
-        {filters.map((item) => (
+      <div className="mb-4 flex flex-wrap gap-2">
+        {tabs.map(([v, l, n]) => (
           <button
-            aria-selected={filter === item.id}
-            className={`rounded-md px-4 py-2 text-sm font-medium ${
-              filter === item.id
-                ? "bg-zinc-900 text-white"
-                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-            }`}
-            key={item.id}
-            onClick={() => setFilter(item.id)}
-            role="tab"
+            key={v}
             type="button"
+            onClick={() => setTab(v)}
+            aria-pressed={tab === v}
+            className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium ${
+              tab === v
+                ? "border-brand-800 bg-brand-800 text-white"
+                : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
+            }`}
           >
-            {item.label}
+            {l}
+            <span
+              className={`rounded-full px-1.5 text-xs ${tab === v ? "bg-white/20" : "bg-stone-100"}`}
+            >
+              {n}
+            </span>
           </button>
         ))}
       </div>
+      <p className="mb-4 text-sm text-stone-500">{hints[tab]}</p>
 
-      {errorMessage && (
-        <p className="mb-4 text-sm text-rose-700" role="alert">
-          {errorMessage}
-        </p>
-      )}
-
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
-        <table className="min-w-full divide-y divide-zinc-200 text-left text-sm">
-          <thead className="bg-zinc-50 text-xs font-medium uppercase tracking-wide text-zinc-600">
-            <tr>
-              <th className="px-4 py-3" scope="col">Rating</th>
-              <th className="px-4 py-3" scope="col">Author</th>
-              <th className="px-4 py-3" scope="col">Reviewer type</th>
-              <th className="px-4 py-3" scope="col">Date</th>
-              <th className="px-4 py-3" scope="col">Review</th>
-              <th className="px-4 py-3" scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100 text-zinc-800">
-            {isLoading ? (
-              <tr>
-                <td className="px-4 py-8 text-center text-zinc-500" colSpan={6}>
-                  Loading reviews...
-                </td>
-              </tr>
-            ) : visibleReviews.length === 0 ? (
-              <tr>
-                <td className="px-4 py-8 text-center text-zinc-500" colSpan={6}>
-                  No reviews found
-                </td>
-              </tr>
-            ) : (
-              visibleReviews.map((review) => (
-                <tr key={review.id}>
-                  <td className="whitespace-nowrap px-4 py-3">
+      <Card flush>
+        {reviews === null ? (
+          <div className="h-40 animate-pulse bg-stone-100" />
+        ) : list.length === 0 ? (
+          <Empty
+            title="Nothing here"
+            text="Reviews will appear in this list as customers send them."
+          />
+        ) : (
+          <ul className="divide-y divide-stone-100">
+            {list.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
-                      aria-label={`${review.rating} out of 5 stars`}
-                      className="text-amber-500"
-                      role="img"
+                      className="text-sm font-semibold text-amber-600"
+                      aria-label={`${r.rating} out of 5 stars`}
                     >
-                      {[1, 2, 3, 4, 5]
-                        .map((star) => (star <= review.rating ? "★" : "☆"))
-                        .join("")}
+                      {"★".repeat(r.rating)}
+                      <span className="text-stone-300">
+                        {"★".repeat(5 - r.rating)}
+                      </span>
                     </span>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 font-medium">
-                    {review.author}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3">
-                    {review.reviewer_type ?? ""}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3">
-                    {new Date(review.created_at).toLocaleDateString("en-IN")}
-                  </td>
-                  <td className="min-w-64 max-w-xl whitespace-pre-wrap px-4 py-3">
-                    {review.body}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      {filter === "pending" && (
-                        <button
-                          className="font-medium text-zinc-700 hover:text-zinc-950 disabled:opacity-50"
-                          disabled={busyIds.includes(review.id)}
-                          onClick={() => void setPublished(review, true)}
-                          type="button"
-                        >
-                          Approve
-                        </button>
-                      )}
-                      {filter === "published" && (
-                        <button
-                          className="font-medium text-zinc-700 hover:text-zinc-950 disabled:opacity-50"
-                          disabled={busyIds.includes(review.id)}
-                          onClick={() => void setPublished(review, false)}
-                          type="button"
-                        >
-                          Unpublish
-                        </button>
-                      )}
-                      <button
-                        className="font-medium text-rose-700 hover:text-rose-900 disabled:opacity-50"
-                        disabled={busyIds.includes(review.id)}
-                        onClick={() => void deleteReview(review)}
-                        type="button"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                    <span className="text-sm font-semibold text-stone-900">
+                      {r.author}
+                    </span>
+                    {r.reviewer_type && (
+                      <Badge tone="blue">{r.reviewer_type}</Badge>
+                    )}
+                    <span className="text-xs text-stone-500">
+                      {new Date(r.created_at).toLocaleDateString("en-IN", {
+                        dateStyle: "medium",
+                      })}
+                    </span>
+                  </div>
+                  <p className="mt-2 whitespace-pre-line text-sm text-stone-700">
+                    {r.body}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  {tab === "pending" && (
+                    <button
+                      type="button"
+                      className={btn.primary}
+                      onClick={() => setPublished(r, true)}
+                    >
+                      Approve
+                    </button>
+                  )}
+                  {tab === "published" && (
+                    <button
+                      type="button"
+                      className={btn.secondary}
+                      onClick={() => setPublished(r, false)}
+                    >
+                      Unpublish
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={btn.dangerOutline}
+                    onClick={() => setDeleteTarget(r)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Confirm
+        open={deleteTarget !== null}
+        title="Delete this review?"
+        message={
+          <>
+            This permanently removes the review from {deleteTarget?.author}. It
+            cannot be undone.
+          </>
+        }
+        confirmLabel="Delete review"
+        tone="danger"
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </>
   );
 }

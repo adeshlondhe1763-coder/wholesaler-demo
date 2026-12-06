@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono, Fraunces } from "next/font/google";
 import { CartProvider } from "../components/CartProvider";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import WhatsAppFloat from "../components/WhatsAppFloat";
 import IntroSplash from "../components/IntroSplash";
+import NavProgress from "../components/NavProgress";
+import HideOnAdmin from "../components/HideOnAdmin";
 import { shop } from "../lib/shop";
 import "./globals.css";
-import NavProgress from "../components/NavProgress";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -39,13 +41,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: introCheck }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <IntroSplash />
-        <NavProgress />
+        <Suspense fallback={null}>
+          <IntroSplash />
+        </Suspense>
+        <Suspense fallback={null}>
+          <NavProgress />
+        </Suspense>
         <CartProvider>
-          <Header />
+          <Suspense fallback={null}>
+            <HideOnAdmin>
+              <Header />
+            </HideOnAdmin>
+          </Suspense>
           <div className="flex-1">{children}</div>
-          <Footer />
-          <WhatsAppFloat />
+          <Suspense fallback={null}>
+            <HideOnAdmin>
+              <Footer />
+              <WhatsAppFloat />
+            </HideOnAdmin>
+          </Suspense>
         </CartProvider>
       </body>
     </html>

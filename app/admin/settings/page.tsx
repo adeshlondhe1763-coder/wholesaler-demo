@@ -1,193 +1,181 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import AdminGuard from "../../../components/AdminGuard";
+import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
+import {
+  Alert,
+  Card,
+  Field,
+  PageHeader,
+  Toggle,
+  btn,
+  field,
+} from "../../../components/admin/ui";
 
-type SettingsForm = {
-  whatsappNumber: string;
-  showPrices: boolean;
-};
-
-const emptySettings: SettingsForm = {
-  whatsappNumber: "",
-  showPrices: true,
-};
-
-export default function AdminSettingsPage() {
-  const [settings, setSettings] = useState(emptySettings);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+export default function SettingsAdmin() {
+  const [loaded, setLoaded] = useState(false);
+  const [whatsapp, setWhatsapp] = useState("");
+  const [showPrices, setShowPrices] = useState(true);
+  const [email, setEmail] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadSettings() {
-      try {
-        const { data, error } = await supabase
+    let cancelled = false;
+    (async () => {
+      const [{ data: s, error: err }, { data: sess }] = await Promise.all([
+        supabase
           .from("settings")
           .select("whatsapp_number, show_prices")
           .eq("id", 1)
-          .single();
-
-        if (!active) return;
-        if (error) {
-          setErrorMessage(error.message);
-          return;
-        }
-
-        setSettings({
-          whatsappNumber: data.whatsapp_number ?? "",
-          showPrices: data.show_prices ?? true,
-        });
-      } catch (error) {
-        if (active) {
-          setErrorMessage(
-            error instanceof Error ? error.message : "Unable to load settings.",
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
+          .single(),
+        supabase.auth.getSession(),
+      ]);
+      if (cancelled) return;
+      if (err || !s) {
+        setError(err?.message ?? "Settings could not be loaded.");
+        return;
       }
-    }
-
-    void loadSettings();
-
+      setWhatsapp(s.whatsapp_number ?? "");
+      setShowPrices(s.show_prices !== false);
+      setEmail(sess.session?.user.email ?? "");
+      setLoaded(true);
+    })();
     return () => {
-      active = false;
+      cancelled = true;
     };
   }, []);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage("");
-    setSuccessMessage("");
+  const digits = whatsapp.replace(/\D/g, "");
+  const valid = digits.length >= 10 && digits.length <= 15;
 
-    if (!/^\d{10,15}$/.test(settings.whatsappNumber)) {
-      setErrorMessage(
-        "WhatsApp number must contain 10 to 15 digits, including the country code, with no plus sign.",
+  async function save() {
+    setError(null);
+    setSaved(false);
+    if (!valid) {
+      setError(
+        "Enter the WhatsApp number with the country code, 10 to 15 digits. For India, start with 91.",
       );
       return;
     }
-
-    setIsSaving(true);
-    try {
-      const { error } = await supabase
-        .from("settings")
-        .update({
-          whatsapp_number: settings.whatsappNumber,
-          show_prices: settings.showPrices,
-        })
-        .eq("id", 1);
-
-      if (error) {
-        setErrorMessage(error.message);
-        return;
-      }
-
-      setSuccessMessage("Settings saved successfully.");
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Unable to save settings.",
-      );
-    } finally {
-      setIsSaving(false);
+    setSaving(true);
+    const { error: err } = await supabase
+      .from("settings")
+      .update({ whatsapp_number: digits, show_prices: showPrices })
+      .eq("id", 1);
+    setSaving(false);
+    if (err) setError(err.message);
+    else {
+      setWhatsapp(digits);
+      setSaved(true);
     }
   }
 
   return (
-    <AdminGuard>
-      <section className="max-w-2xl">
-        <h2 className="mb-6 text-xl font-semibold text-zinc-900">Settings</h2>
-        {isLoading ? (
-          <p className="text-zinc-600">Loading settings...</p>
-        ) : (
-          <form className="space-y-5" onSubmit={handleSubmit}>
-            <div>
-              <label
-                className="mb-1 block text-sm font-medium text-zinc-700"
-                htmlFor="whatsapp-number"
-              >
-                WhatsApp number
-              </label>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <input
-                  className="w-full rounded-md border border-zinc-300 px-3 py-2 sm:max-w-sm"
-                  id="whatsapp-number"
-                  inputMode="numeric"
-                  maxLength={15}
-                  onChange={(event) => {
-                    setSettings((current) => ({
-                      ...current,
-                      whatsappNumber: event.target.value.replace(/\D/g, ""),
-                    }));
-                    setSuccessMessage("");
-                  }}
-                  pattern="[0-9]{10,15}"
-                  required
-                  type="text"
-                  value={settings.whatsappNumber}
-                />
-                <a
-                  className={`text-sm font-medium ${
-                    settings.whatsappNumber
-                      ? "text-zinc-700 hover:text-zinc-950"
-                      : "pointer-events-none text-zinc-400"
-                  }`}
-                  href={
-                    settings.whatsappNumber
-                      ? `https://wa.me/${settings.whatsappNumber}`
-                      : undefined
-                  }
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  Test on WhatsApp
-                </a>
-              </div>
-              <p className="mt-1 text-xs text-zinc-500">
-                Include country code; use digits only, without a plus sign.
-              </p>
-            </div>
+    <>
+      <PageHeader
+        title="Settings"
+        subtitle="How customers order and what they see"
+      />
 
-            <label className="flex items-center gap-2 text-sm text-zinc-700">
-              <input
-                checked={settings.showPrices}
-                onChange={(event) => {
-                  setSettings((current) => ({
-                    ...current,
-                    showPrices: event.target.checked,
-                  }));
-                  setSuccessMessage("");
-                }}
-                type="checkbox"
-              />
-              Show prices to visitors
-            </label>
-
-            {errorMessage && (
-              <p className="text-sm text-rose-700" role="alert">
-                {errorMessage}
-              </p>
-            )}
-            {successMessage && (
-              <p className="text-sm text-green-700" role="status">
-                {successMessage}
-              </p>
-            )}
-
-            <button
-              className="rounded-md bg-zinc-900 px-4 py-2 font-medium text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={isSaving}
-              type="submit"
-            >
-              {isSaving ? "Saving..." : "Save settings"}
-            </button>
-          </form>
+      <div className="max-w-3xl space-y-6">
+        {error && <Alert tone="error">{error}</Alert>}
+        {saved && (
+          <Alert tone="success">
+            Settings saved. The website uses them straight away.
+          </Alert>
         )}
-      </section>
-    </AdminGuard>
+
+        {!loaded && !error ? (
+          <div className="h-64 animate-pulse rounded-xl bg-stone-200" />
+        ) : (
+          loaded && (
+            <>
+              <Card
+                title="Orders on WhatsApp"
+                description="Every cart a customer sends arrives on this number"
+              >
+                <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <Field
+                    label="WhatsApp number"
+                    required
+                    hint="Country code first, digits only. For example 919876543210"
+                  >
+                    <input
+                      className={field}
+                      inputMode="numeric"
+                      value={whatsapp}
+                      onChange={(e) => setWhatsapp(e.target.value)}
+                    />
+                  </Field>
+                  {valid ? (
+                    <a
+                      href={`https://wa.me/${digits}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={btn.secondary}
+                    >
+                      Test on WhatsApp
+                    </a>
+                  ) : (
+                    <span
+                      className={`${btn.secondary} cursor-not-allowed opacity-50`}
+                    >
+                      Test on WhatsApp
+                    </span>
+                  )}
+                </div>
+                <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  A wrong digit sends customers&rsquo; orders to a stranger.
+                  After changing the number, press &ldquo;Test on
+                  WhatsApp&rdquo; and check that it opens the right chat.
+                </p>
+              </Card>
+
+              <Card
+                title="Prices"
+                description="Control what visitors see in the catalogue"
+              >
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-stone-900">
+                      Show prices to visitors
+                    </p>
+                    <p className="text-xs text-stone-500">
+                      When off, products show &ldquo;Price on request&rdquo; and
+                      the cart message leaves prices out.
+                    </p>
+                  </div>
+                  <Toggle
+                    checked={showPrices}
+                    onChange={setShowPrices}
+                    label="Show prices to visitors"
+                  />
+                </div>
+              </Card>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  className={btn.primary}
+                  onClick={save}
+                  disabled={saving}
+                >
+                  {saving ? "Saving…" : "Save settings"}
+                </button>
+              </div>
+
+              <Card title="Your account">
+                <p className="text-sm text-stone-600">
+                  Signed in as{" "}
+                  <strong className="text-stone-900">{email}</strong>
+                </p>
+              </Card>
+            </>
+          )
+        )}
+      </div>
+    </>
   );
 }

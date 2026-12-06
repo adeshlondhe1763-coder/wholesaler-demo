@@ -1,18 +1,13 @@
-import AdminGuard from "../../../../../components/AdminGuard";
-import ProductForm from "../../../../../components/ProductForm";
+"use client";
 
-export const instant = false;
+import { use } from "react";
+import ProductEditor from "../../../../../components/admin/ProductEditor";
 
-export default async function EditProductPage({
+export default function EditProductPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
-
-  return (
-    <AdminGuard>
-      <ProductForm productId={id} />
-    </AdminGuard>
-  );
+  const { id } = use(params);
+  return <ProductEditor productId={Number(id)} />;
 }

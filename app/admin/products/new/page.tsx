@@ -1,10 +1,7 @@
-import AdminGuard from "../../../../components/AdminGuard";
-import ProductForm from "../../../../components/ProductForm";
+"use client";
+
+import ProductEditor from "../../../../components/admin/ProductEditor";
 
 export default function NewProductPage() {
-  return (
-    <AdminGuard>
-      <ProductForm />
-    </AdminGuard>
-  );
+  return <ProductEditor />;
 }
