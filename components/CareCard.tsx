@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRef, type CSSProperties, type PointerEvent } from "react";
 import type { CareArea } from "../lib/care";
+import { careMr } from "../lib/careMr";
 import { accents } from "../lib/careTheme";
+import T from "./T";
 
 export default function CareCard({
   area,
@@ -14,6 +16,7 @@ export default function CareCard({
 }) {
   const a = accents[area.accent];
   const ref = useRef<HTMLAnchorElement>(null);
+  const mr = careMr[area.slug];
 
   // The soft glow follows the pointer
   function onMove(e: PointerEvent<HTMLAnchorElement>) {
@@ -70,9 +73,11 @@ export default function CareCard({
           <span
             className={`mb-3 block h-1 w-10 rounded-full ${a.bar} transition-all duration-500 group-hover:w-20`}
           />
-          <h3 className="font-display text-2xl font-semibold">{area.title}</h3>
+          <h3 className="font-display text-2xl font-semibold">
+            <T en={area.title} mr={mr?.title} />
+          </h3>
           <p className="mt-2 line-clamp-2 max-w-xs text-sm text-white/80">
-            {area.short}
+            <T en={area.short} mr={mr?.short} />
           </p>
         </div>
       </div>

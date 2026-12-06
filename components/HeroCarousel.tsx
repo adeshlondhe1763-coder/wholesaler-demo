@@ -3,8 +3,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { shop } from "../lib/shop";
+import { shopMr } from "../lib/shopMr";
 import { Illustration, looks } from "./ProductThumb";
 import { useAutoAdvance } from "./useAutoAdvance";
+import { pick, useLang } from "./useLang";
+import T from "./T";
 
 const INTERVAL = 5000;
 
@@ -110,6 +113,15 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
   );
 }
 
+const orderSteps = [
+  { en: "Browse and add to your cart", mr: "औषधे निवडा आणि कार्टमध्ये टाका" },
+  { en: "Send your cart on WhatsApp", mr: "कार्ट WhatsApp वर पाठवा" },
+  {
+    en: "We confirm price and delivery",
+    mr: "आम्ही किंमत व डिलिव्हरी निश्चित करतो",
+  },
+];
+
 export default function HeroCarousel({
   maxOff,
   brands,
@@ -117,6 +129,8 @@ export default function HeroCarousel({
   maxOff: number;
   brands: string[];
 }) {
+  const lang = useLang();
+
   const slides: Slide[] = [
     {
       key: "store",
@@ -125,15 +139,26 @@ export default function HeroCarousel({
       photo: Boolean(shop.heroImage),
       body: (
         <>
-          <Eyebrow>{shop.name}</Eyebrow>
-          <Headline>Homeopathic medicines, close to home</Headline>
+          <Eyebrow>
+            <T en={shop.name} mr={shopMr.name} />
+          </Eyebrow>
+          <Headline>
+            <T
+              en="Homeopathic medicines, close to home"
+              mr="होमिओपॅथिक औषधे, तुमच्या जवळ"
+            />
+          </Headline>
           <Gold />
           <p className="mt-3 max-w-md text-sm text-emerald-50/90 sm:text-base">
-            {shop.tagline}
+            <T en={shop.tagline} mr={shopMr.tagline} />
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Primary href="/products">Browse medicines</Primary>
-            <Ghost href="/contact">Visit our clinic</Ghost>
+            <Primary href="/products">
+              <T en="Browse medicines" mr="औषधे पाहा" />
+            </Primary>
+            <Ghost href="/contact">
+              <T en="Visit our clinic" mr="क्लिनिकला भेट द्या" />
+            </Ghost>
           </div>
         </>
       ),
@@ -147,19 +172,23 @@ export default function HeroCarousel({
             bg: "bg-linear-to-br from-coral-700 via-coral-600 to-amber-500",
             body: (
               <>
-                <Eyebrow>Limited-time offers</Eyebrow>
+                <Eyebrow>
+                  <T en="Limited-time offers" mr="मर्यादित काळासाठी ऑफर्स" />
+                </Eyebrow>
                 <p className="mt-2 text-xs font-semibold uppercase tracking-[0.3em] text-white/90">
-                  Up to
+                  <T en="Up to" mr="जास्तीत जास्त" />
                 </p>
                 <p className="font-display text-[3.5rem] font-semibold leading-none text-white sm:text-[5rem]">
                   {maxOff}
                   <span className="text-gold-400">%</span>
                 </p>
                 <p className="text-base text-white sm:text-lg">
-                  off on selected medicines
+                  <T en="off on selected medicines" mr="सूट निवडक औषधांवर" />
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Primary href="#offers">See today’s offers</Primary>
+                  <Primary href="#offers">
+                    <T en="See today’s offers" mr="आजच्या ऑफर्स पाहा" />
+                  </Primary>
                 </div>
               </>
             ),
@@ -173,31 +202,46 @@ export default function HeroCarousel({
       bg: "bg-linear-to-br from-stone-900 via-stone-800 to-brand-900",
       body: (
         <>
-          <Eyebrow>Clinic and pharmacy</Eyebrow>
-          <Headline>See the doctor. Collect your medicines.</Headline>
+          <Eyebrow>
+            <T en="Clinic and pharmacy" mr="क्लिनिक आणि मेडिकल" />
+          </Eyebrow>
+          <Headline>
+            <T
+              en="See the doctor. Collect your medicines."
+              mr="डॉक्टरांना भेटा. औषधे इथेच घ्या."
+            />
+          </Headline>
           <Gold />
           <p className="mt-3 max-w-md text-sm text-stone-200 sm:text-base">
-            {shop.doctor}
+            <T en={shop.doctor} mr={shopMr.doctor} />
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Primary href="/contact">Get directions</Primary>
-            <Ghost href="/reviews">Read reviews</Ghost>
+            <Primary href="/contact">
+              <T en="Get directions" mr="रस्ता पाहा" />
+            </Primary>
+            <Ghost href="/reviews">
+              <T en="Read reviews" mr="अभिप्राय वाचा" />
+            </Ghost>
           </div>
         </>
       ),
       art: (
         <div className="glass-card mx-auto w-full max-w-xs rounded-2xl p-5 text-white">
           <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-gold-400">
-            Clinic hours
+            <T en="Clinic hours" mr="क्लिनिकच्या वेळा" />
           </p>
           <ul className="mt-3 space-y-2 text-sm">
-            {shop.hours.map(([day, time]) => (
+            {shop.hours.map(([day, time], i) => (
               <li
                 key={day}
                 className="flex justify-between gap-4 border-b border-white/10 pb-2 last:border-0 last:pb-0"
               >
-                <span className="text-stone-200">{day}</span>
-                <span className="font-semibold">{time}</span>
+                <span className="text-stone-200">
+                  <T en={day} mr={shopMr.hours[i]?.[0]} />
+                </span>
+                <span className="font-semibold">
+                  <T en={time} mr={shopMr.hours[i]?.[1]} />
+                </span>
               </li>
             ))}
           </ul>
@@ -210,33 +254,42 @@ export default function HeroCarousel({
       bg: "bg-linear-to-br from-indigo-900 via-indigo-800 to-teal-700",
       body: (
         <>
-          <Eyebrow>Easy ordering</Eyebrow>
-          <Headline>Order in three simple steps</Headline>
+          <Eyebrow>
+            <T en="Easy ordering" mr="सोपी ऑर्डर" />
+          </Eyebrow>
+          <Headline>
+            <T
+              en="Order in three simple steps"
+              mr="तीन सोप्या पायऱ्यांत ऑर्डर करा"
+            />
+          </Headline>
           <Gold />
           <p className="mt-3 max-w-md text-sm text-indigo-50/90 sm:text-base">
-            No payment on the website. We confirm everything with you on
-            WhatsApp.
+            <T
+              en="No payment on the website. We confirm everything with you on WhatsApp."
+              mr="वेबसाईटवर पैसे भरायचे नाहीत. सर्व काही आम्ही तुमच्याशी WhatsApp वर निश्चित करतो."
+            />
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Primary href="/products">Start shopping</Primary>
+            <Primary href="/products">
+              <T en="Start shopping" mr="खरेदी सुरू करा" />
+            </Primary>
           </div>
         </>
       ),
       art: (
         <ol className="mx-auto w-full max-w-xs space-y-2">
-          {[
-            "Browse and add to your cart",
-            "Send your cart on WhatsApp",
-            "We confirm price and delivery",
-          ].map((t, i) => (
+          {orderSteps.map((s, i) => (
             <li
-              key={t}
+              key={s.en}
               className="glass-card flex items-center gap-3 rounded-xl p-3 text-white"
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gold-400 font-display text-base font-semibold text-stone-900">
                 {i + 1}
               </span>
-              <span className="text-sm font-medium">{t}</span>
+              <span className="text-sm font-medium">
+                <T en={s.en} mr={s.mr} />
+              </span>
             </li>
           ))}
         </ol>
@@ -248,8 +301,12 @@ export default function HeroCarousel({
       bg: "bg-linear-to-br from-brand-800 via-brand-900 to-stone-900",
       body: (
         <>
-          <Eyebrow>Our brands</Eyebrow>
-          <Headline>The brands we stock</Headline>
+          <Eyebrow>
+            <T en="Our brands" mr="आमच्याकडील कंपन्या" />
+          </Eyebrow>
+          <Headline>
+            <T en="The brands we stock" mr="आमच्याकडे मिळणाऱ्या कंपन्या" />
+          </Headline>
           <Gold />
           <div className="mt-3 flex max-w-md flex-wrap gap-2">
             {brands.slice(0, 8).map((b) => (
@@ -263,7 +320,9 @@ export default function HeroCarousel({
             ))}
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Primary href="#brands">Shop by brand</Primary>
+            <Primary href="#brands">
+              <T en="Shop by brand" mr="कंपनीनुसार पाहा" />
+            </Primary>
           </div>
         </>
       ),
@@ -327,7 +386,7 @@ export default function HeroCarousel({
 
       <button
         type="button"
-        aria-label="Previous slide"
+        aria-label={pick(lang, "Previous slide", "मागील")}
         onClick={() => go(index - 1)}
         className={`${ctl} left-3 top-1/2 hidden size-9 -translate-y-1/2 sm:flex`}
       >
@@ -335,7 +394,7 @@ export default function HeroCarousel({
       </button>
       <button
         type="button"
-        aria-label="Next slide"
+        aria-label={pick(lang, "Next slide", "पुढील")}
         onClick={() => go(index + 1)}
         className={`${ctl} right-3 top-1/2 hidden size-9 -translate-y-1/2 sm:flex`}
       >
@@ -348,7 +407,7 @@ export default function HeroCarousel({
             key={s.key}
             type="button"
             onClick={() => go(i)}
-            aria-label={`Show slide ${i + 1}: ${s.label}`}
+            aria-label={`${pick(lang, "Show slide", "स्लाइड दाखवा")} ${i + 1}`}
             className="flex h-5 items-center"
           >
             <span className="block h-1 w-8 overflow-hidden rounded-full bg-white/30 sm:w-10">
@@ -373,7 +432,11 @@ export default function HeroCarousel({
 
       <button
         type="button"
-        aria-label={paused ? "Play slideshow" : "Pause slideshow"}
+        aria-label={
+          paused
+            ? pick(lang, "Play slideshow", "सुरू करा")
+            : pick(lang, "Pause slideshow", "थांबवा")
+        }
         onClick={togglePause}
         className={`${ctl} bottom-2 right-3 size-7`}
       >

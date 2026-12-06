@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 export default function SectionHeading({
   eyebrow,
@@ -8,12 +9,12 @@ export default function SectionHeading({
   href,
   linkLabel = "View all",
 }: {
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   eyebrowClass?: string;
-  title: string;
-  subtitle?: string;
+  title: ReactNode;
+  subtitle?: ReactNode;
   href?: string;
-  linkLabel?: string;
+  linkLabel?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">

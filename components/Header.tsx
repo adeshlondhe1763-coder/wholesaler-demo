@@ -4,38 +4,53 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CartIconLink } from "./CartProvider";
 import { LeafIcon } from "./Icons";
+import LangSwitch from "./LangSwitch";
+import T from "./T";
+import { pick, useLang } from "./useLang";
 import { shop } from "../lib/shop";
+import { shopMr } from "../lib/shopMr";
 
 const nav = [
-  { href: "/", label: "Home" },
-  { href: "/products", label: "All medicines" },
-  { href: "/reviews", label: "Reviews" },
-  { href: "/contact", label: "Contact" },
+  { href: "/", en: "Home", mr: "मुख्यपृष्ठ" },
+  { href: "/products", en: "All medicines", mr: "सर्व औषधे" },
+  { href: "/reviews", en: "Reviews", mr: "अभिप्राय" },
+  { href: "/contact", en: "Contact", mr: "संपर्क" },
 ];
 
 export default function Header() {
   const pathname = usePathname();
+  const lang = useLang();
+  const searchText = pick(
+    lang,
+    "Search medicines, brands and categories",
+    "औषध, कंपनी किंवा प्रकार शोधा",
+  );
 
   return (
     <header className="sticky top-0 z-40 shadow-sm">
       <div className="hidden bg-stone-900 text-stone-200 md:block">
         <div className="mx-auto flex max-w-360 items-center justify-between px-4 py-1.5 text-xs sm:px-6">
-          <span>Wholesale and retail homeopathic medicines</span>
+          <span>
+            <T
+              en="Wholesale and retail homeopathic medicines"
+              mr="होमिओपॅथिक औषधे: घाऊक व किरकोळ"
+            />
+          </span>
           <div className="flex items-center gap-4">
             <a href={`tel:${shop.phoneTel}`} className="link-u">
-              Call {shop.phoneDisplay}
+              <T en="Call" mr="फोन करा" /> {shop.phoneDisplay}
             </a>
             <span aria-hidden="true" className="text-stone-500">
               |
             </span>
             <Link href="/reviews" className="link-u">
-              Reviews
+              <T en="Reviews" mr="अभिप्राय" />
             </Link>
             <span aria-hidden="true" className="text-stone-500">
               |
             </span>
             <Link href="/contact" className="link-u">
-              Help
+              <T en="Help" mr="मदत" />
             </Link>
           </div>
         </div>
@@ -48,8 +63,12 @@ export default function Header() {
               <LeafIcon className="h-5 w-5" />
             </span>
             <span className="font-display text-lg font-semibold tracking-tight">
-              <span className="lg:hidden">{shop.shortName}</span>
-              <span className="hidden lg:inline">{shop.name}</span>
+              <span className="lg:hidden">
+                <T en={shop.shortName} mr={shopMr.shortName} />
+              </span>
+              <span className="hidden lg:inline">
+                <T en={shop.name} mr={shopMr.name} />
+              </span>
             </span>
           </Link>
 
@@ -62,13 +81,13 @@ export default function Header() {
             <input
               type="search"
               name="q"
-              aria-label="Search medicines, brands and categories"
-              placeholder="Search medicines, brands and categories"
+              aria-label={searchText}
+              placeholder={searchText}
               className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-sm text-stone-900 outline-none placeholder:text-stone-500"
             />
             <button
               type="submit"
-              aria-label="Search"
+              aria-label={pick(lang, "Search", "शोधा")}
               className="px-4 text-stone-600 hover:text-brand-700"
             >
               <svg
@@ -87,29 +106,29 @@ export default function Header() {
             </button>
           </form>
 
-          <div className="ml-auto flex shrink-0 items-center lg:ml-0">
+          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+            <LangSwitch />
             <CartIconLink />
           </div>
         </div>
       </div>
 
       <nav aria-label="Primary" className="border-b border-stone-200 bg-white">
-        <div className="justify-center mx-auto flex max-w-360 items-center gap-1 overflow-x-auto px-4 py-2 text-sm font-medium sm:px-6">
+        <div className="mx-auto flex max-w-360 items-center justify-center gap-1 overflow-x-auto px-4 py-2 text-sm font-medium sm:px-6">
           {nav.map((l) => {
             const active =
-              !l.href.includes("?") &&
-              (l.href === "/" ? pathname === "/" : pathname.startsWith(l.href));
+              l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
             return (
               <Link
                 key={l.href}
                 href={l.href}
-                className={`nav-link whitespace-nowrap rounded-full px-3 py-1.5 ${
+                className={`nav-link whitespace-nowrap rounded-full px-4 py-1.5 ${
                   active
                     ? "bg-brand-100 text-brand-800"
                     : "text-stone-700 hover:bg-stone-100 hover:text-brand-700"
                 }`}
               >
-                {l.label}
+                <T en={l.en} mr={l.mr} />
               </Link>
             );
           })}

@@ -561,3 +561,32 @@ html {
     animation: none;
   }
 }
+
+/* ---------- Language ---------- */
+html[data-lang="mr"] .t-en {
+  display: none;
+}
+html:not([data-lang="mr"]) .t-mr {
+  display: none;
+}
+
+/* Marathi uses a Devanagari font, a slightly larger size and roomier lines */
+html[data-lang="mr"] {
+  font-size: 17px;
+}
+html[data-lang="mr"] body {
+  font-family: var(--font-noto-sans-deva), var(--font-geist-sans), sans-serif;
+}
+html[data-lang="mr"] .font-display {
+  font-family: var(--font-noto-serif-deva), Georgia, serif;
+  font-weight: 600;
+}
+html[data-lang="mr"]
+  :is(h1, h2, h3, h4, p, li, dt, dd, label):not(.leading-none) {
+  line-height: 1.55;
+}
+/* Wide letter-spacing and capitals break Devanagari letters */
+html[data-lang="mr"] [class*="tracking-"] {
+  letter-spacing: 0;
+  text-transform: none;
+}

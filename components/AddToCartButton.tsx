@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
+import T from "./T";
 
 type AddToCartButtonProps = {
   id: number | string;
@@ -67,7 +68,11 @@ export default function AddToCartButton({
       aria-live="polite"
       type="button"
     >
-      {added ? "Added ✓" : "Add to cart"}
+      {added ? (
+        <T en="Added ✓" mr="टाकले ✓" />
+      ) : (
+        <T en="Add to cart" mr="कार्टमध्ये टाका" />
+      )}
     </button>
   );
 }
