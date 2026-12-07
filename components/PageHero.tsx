@@ -15,9 +15,9 @@ export default function PageHero({
   art,
   children,
 }: {
-  eyebrow: string;
-  title: string;
-  subtitle?: string;
+  eyebrow: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
   tone?: keyof typeof tones;
   art?: ReactNode;
   children?: ReactNode;
@@ -28,7 +28,7 @@ export default function PageHero({
     >
       <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full border border-white/10" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:22px_22px]" />
-      <div className="relative grid items-center gap-4 px-6 py-7 sm:px-10 sm:py-9 lg:grid-cols-[1.4fr_0.6fr]">
+      <div className="relative grid items-center gap-4 px-6 py-6 sm:px-10 sm:py-7 lg:grid-cols-[1.4fr_0.6fr]">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
             {eyebrow}

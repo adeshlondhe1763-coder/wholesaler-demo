@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { shop } from "../lib/shop";
 import ReviewForm from "./ReviewForm";
 import { StarIcon } from "./Icons";
+import T from "./T";
 
 type Review = {
   id: number;
@@ -29,6 +30,12 @@ const badges: Record<string, string> = {
   Customer: "bg-amber-100 text-amber-800",
 };
 
+const typeMr: Record<string, string> = {
+  Doctor: "डॉक्टर",
+  "Medical retailer": "मेडिकल दुकानदार",
+  Customer: "ग्राहक",
+};
+
 function hash(s: string) {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -49,7 +56,7 @@ function Stars({ n }: { n: number }) {
     <div
       className="flex gap-0.5 text-amber-500"
       role="img"
-      aria-label={`${n} out of 5 stars`}
+      aria-label={`${n} / 5`}
     >
       {[1, 2, 3, 4, 5].map((i) => (
         <StarIcon
@@ -64,7 +71,12 @@ function Stars({ n }: { n: number }) {
 
 function ReviewCard({ r, featured }: { r: Review; featured: boolean }) {
   const grad = avatars[hash(r.author) % avatars.length];
-  const month = new Date(r.created_at).toLocaleDateString("en-IN", {
+  const when = new Date(r.created_at);
+  const dateEn = when.toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+  const dateMr = when.toLocaleDateString("mr-IN", {
     month: "long",
     year: "numeric",
   });
@@ -98,10 +110,15 @@ function ReviewCard({ r, featured }: { r: Review; featured: boolean }) {
               <span
                 className={`rounded-full px-2 py-0.5 font-medium ${badges[r.reviewer_type] ?? "bg-stone-100 text-stone-700"}`}
               >
-                {r.reviewer_type}
+                <T
+                  en={r.reviewer_type}
+                  mr={typeMr[r.reviewer_type] ?? r.reviewer_type}
+                />
               </span>
             )}
-            <span>{month}</span>
+            <span>
+              <T en={dateEn} mr={dateMr} />
+            </span>
           </span>
         </span>
       </figcaption>
@@ -125,13 +142,20 @@ export default function ReviewsView() {
       });
   }, []);
 
+  const count = reviews?.length ?? 0;
+
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-stone-600">
-          {reviews && reviews.length > 0
-            ? `${reviews.length} featured ${reviews.length === 1 ? "review" : "reviews"}`
-            : "Featured reviews"}
+          {count > 0 ? (
+            <T
+              en={`${count} featured ${count === 1 ? "review" : "reviews"}`}
+              mr={`${count} निवडक अभिप्राय`}
+            />
+          ) : (
+            <T en="Featured reviews" mr="निवडक अभिप्राय" />
+          )}
         </p>
         <div className="flex flex-wrap gap-3">
           {shop.googleReviewsUrl && (
@@ -141,7 +165,7 @@ export default function ReviewsView() {
               rel="noopener noreferrer"
               className="rounded-full border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-stone-800 hover:border-brand-600"
             >
-              Review us on Google
+              <T en="Review us on Google" mr="Google वर अभिप्राय द्या" />
             </a>
           )}
           <button
@@ -149,7 +173,7 @@ export default function ReviewsView() {
             onClick={() => setOpen(true)}
             className="rounded-full bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white"
           >
-            Write a review
+            <T en="Write a review" mr="अभिप्राय लिहा" />
           </button>
         </div>
       </div>
@@ -167,25 +191,33 @@ export default function ReviewsView() {
 
       {failed && (
         <p className="mt-6 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          Reviews couldn’t be loaded right now. Please try again shortly.
+          <T
+            en="Reviews couldn’t be loaded right now. Please try again shortly."
+            mr="अभिप्राय आत्ता लोड होऊ शकले नाहीत. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा."
+          />
         </p>
       )}
 
       {reviews !== null && reviews.length === 0 && !failed && (
         <div className="mt-6 rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-14 text-center">
           <p className="font-display text-2xl font-semibold text-stone-900">
-            Be the first to share your experience
+            <T
+              en="Be the first to share your experience"
+              mr="तुमचा अनुभव सांगणारे पहिले व्हा"
+            />
           </p>
           <p className="mx-auto mt-2 max-w-md text-sm text-stone-600">
-            Shopped with us or visited the clinic? A few honest words help other
-            customers.
+            <T
+              en="Shopped with us or visited the clinic? A few honest words help other customers."
+              mr="आमच्याकडून खरेदी केली किंवा क्लिनिकला भेट दिली? काही प्रामाणिक शब्द इतर ग्राहकांना मदत करतात."
+            />
           </p>
           <button
             type="button"
             onClick={() => setOpen(true)}
             className="mt-6 rounded-full bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white"
           >
-            Write a review
+            <T en="Write a review" mr="अभिप्राय लिहा" />
           </button>
         </div>
       )}
@@ -199,12 +231,14 @@ export default function ReviewsView() {
       )}
 
       <aside className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
-        <p className="font-semibold text-stone-900">How we handle reviews</p>
+        <p className="font-semibold text-stone-900">
+          <T en="How we handle reviews" mr="आम्ही अभिप्राय कसे हाताळतो" />
+        </p>
         <p className="mt-1">
-          Every review is read by the shop before it is published, and we check
-          that it comes from someone we know. We feature reviews rated 4 stars
-          and above. Lower-rated feedback is kept privately so we can follow up
-          with the customer. We never write or pay for reviews.
+          <T
+            en="Every review is read by the shop before it is published, and we check that it comes from someone we know. We feature reviews rated 4 stars and above. Lower-rated feedback is kept privately so we can follow up with the customer. We never write or pay for reviews."
+            mr="प्रत्येक अभिप्राय प्रसिद्ध करण्यापूर्वी दुकानाकडून वाचला जातो, आणि तो आमच्या ओळखीच्या व्यक्तीकडून आला आहे का हे आम्ही तपासतो. आम्ही 4 स्टार आणि त्यावरील अभिप्राय दाखवतो. कमी रेटिंगचे अभिप्राय खाजगी ठेवले जातात, जेणेकरून आम्ही त्या ग्राहकाशी संपर्क साधू शकू. आम्ही अभिप्राय कधीही स्वतः लिहीत नाही किंवा पैसे देऊन घेत नाही."
+          />
         </p>
       </aside>
 

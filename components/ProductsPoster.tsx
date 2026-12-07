@@ -23,7 +23,6 @@ type PosterSlide = {
   bg: string;
   eyebrow: { en: string; mr: string };
   title: { en: string; mr: string };
-  text: { en: string; mr: string };
   cta: { en: string; mr: string };
   href: string;
   items: PosterItem[];
@@ -32,14 +31,14 @@ type PosterSlide = {
 function Mini({ item }: { item: PosterItem }) {
   const look = (item.category && looks[item.category]) || looks.Dilutions;
   return (
-    <div className="w-16 shrink-0 lg:w-20">
+    <div className="w-12 shrink-0">
       <Illustration
         look={look}
         name={item.name}
         brand={item.brand ?? ""}
         potency={item.potency ?? ""}
         backdrop={false}
-        className="h-auto w-full drop-shadow-lg"
+        className="h-auto w-full drop-shadow-md"
       />
     </div>
   );
@@ -64,10 +63,6 @@ export default function ProductsPoster({
             bg: "from-indigo-900 via-indigo-800 to-teal-700",
             eyebrow: { en: "Just arrived", mr: "नुकतेच आलेले" },
             title: { en: "New arrivals", mr: "नवीन औषधे" },
-            text: {
-              en: newest.map((n) => n.name).join(" · "),
-              mr: newest.map((n) => n.name).join(" · "),
-            },
             cta: { en: "See new arrivals", mr: "नवीन औषधे पाहा" },
             href: "/products?view=new",
             items: newest,
@@ -84,10 +79,6 @@ export default function ProductsPoster({
               mr: "मर्यादित काळासाठी ऑफर्स",
             },
             title: { en: `Up to ${maxOff}% off`, mr: `${maxOff}% पर्यंत सूट` },
-            text: {
-              en: sale.map((n) => n.name).join(" · "),
-              mr: sale.map((n) => n.name).join(" · "),
-            },
             cta: { en: "See all offers", mr: "सर्व ऑफर्स पाहा" },
             href: "/products?view=sale",
             items: sale,
@@ -99,10 +90,6 @@ export default function ProductsPoster({
       bg: "from-brand-900 via-brand-800 to-accent-700",
       eyebrow: { en: "Easy ordering", mr: "सोपी ऑर्डर" },
       title: { en: "Order on WhatsApp", mr: "WhatsApp वर ऑर्डर" },
-      text: {
-        en: "Add to cart, send it in one tap, and we confirm price and delivery in the chat.",
-        mr: "कार्टमध्ये टाका, एका क्लिकमध्ये पाठवा, आम्ही किंमत व डिलिव्हरी चॅटमध्ये निश्चित करतो.",
-      },
       cta: { en: "Open your cart", mr: "कार्ट उघडा" },
       href: "/cart",
       items: [],
@@ -120,7 +107,7 @@ export default function ProductsPoster({
       {...rootProps}
       aria-roledescription="carousel"
       aria-label="Featured medicines"
-      className="relative h-40 overflow-hidden rounded-2xl sm:h-32"
+      className="relative h-24 overflow-hidden rounded-xl sm:h-20"
     >
       {slides.map((s, i) => {
         const active = i === index;
@@ -133,45 +120,42 @@ export default function ProductsPoster({
               active ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
             }`}
           >
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:20px_20px]" />
-            <div className="relative flex h-full items-center justify-between gap-4 px-5 sm:px-8">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-400">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px]" />
+            <div className="relative flex h-full items-center gap-4 px-4 pb-2 sm:px-6">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-400">
                   <T en={s.eyebrow.en} mr={s.eyebrow.mr} />
                 </p>
-                <h2 className="mt-1 font-display text-2xl font-semibold leading-tight sm:text-3xl">
+                <h2 className="truncate font-display text-lg font-semibold leading-tight sm:text-xl">
                   <T en={s.title.en} mr={s.title.mr} />
                 </h2>
-                <p className="mt-1 line-clamp-1 max-w-md text-sm text-white/85">
-                  <T en={s.text.en} mr={s.text.mr} />
-                </p>
-                <Link
-                  href={s.href}
-                  className="btn-shine mt-2 inline-block rounded-full bg-gold-400 px-4 py-1.5 text-xs font-semibold text-stone-900 hover:bg-gold-500"
-                >
-                  <T en={s.cta.en} mr={s.cta.mr} />
-                </Link>
               </div>
               {s.items.length > 0 && (
-                <div className="hidden items-end gap-1 sm:flex">
+                <div className="hidden items-center gap-1 md:flex">
                   {s.items.map((item) => (
                     <Mini key={item.id} item={item} />
                   ))}
                 </div>
               )}
+              <Link
+                href={s.href}
+                className="btn-shine shrink-0 rounded-full bg-gold-400 px-4 py-1.5 text-xs font-semibold text-stone-900 hover:bg-gold-500"
+              >
+                <T en={s.cta.en} mr={s.cta.mr} />
+              </Link>
             </div>
           </div>
         );
       })}
 
-      <div className="absolute bottom-2 right-4 z-20 flex gap-1.5">
+      <div className="absolute bottom-1.5 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
         {slides.map((s, i) => (
           <button
             key={s.key}
             type="button"
             aria-label={`${pick(lang, "Show", "दाखवा")}: ${pick(lang, s.title.en, s.title.mr)}`}
             onClick={() => go(i)}
-            className={`h-1.5 rounded-full transition-all ${i === index ? "w-6 bg-white" : "w-1.5 bg-white/50"}`}
+            className={`h-1.5 rounded-full transition-all ${i === index ? "w-5 bg-white" : "w-1.5 bg-white/50"}`}
           />
         ))}
       </div>

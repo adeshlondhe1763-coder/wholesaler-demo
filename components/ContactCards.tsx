@@ -3,7 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 import { shop } from "../lib/shop";
+import { shopMr } from "../lib/shopMr";
 import { ChatIcon, ClockIcon, PhoneIcon, PinIcon } from "./Icons";
+import T from "./T";
 
 function Row({
   icon,
@@ -11,7 +13,7 @@ function Row({
   children,
 }: {
   icon: ReactNode;
-  label: string;
+  label: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -47,26 +49,34 @@ export default function ContactCards() {
     <aside className="flex flex-col gap-7 rounded-2xl bg-linear-to-b from-brand-900 to-brand-800 p-7 text-white sm:p-8">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">
-          Get in touch
+          <T en="Get in touch" mr="संपर्क करा" />
         </p>
         <h2 className="mt-2 font-display text-2xl font-semibold">
-          {shop.name}
+          <T en={shop.name} mr={shopMr.name} />
         </h2>
       </div>
 
-      <Row icon={<PinIcon className="size-5" />} label="Visit">
-        <p>{shop.address}</p>
+      <Row
+        icon={<PinIcon className="size-5" />}
+        label={<T en="Visit" mr="भेट द्या" />}
+      >
+        <p>
+          <T en={shop.address} mr={shopMr.address} />
+        </p>
         <a
           href={maps}
           target="_blank"
           rel="noopener noreferrer"
           className="text-gold-400 underline"
         >
-          Get directions
+          <T en="Get directions" mr="रस्ता पाहा" />
         </a>
       </Row>
 
-      <Row icon={<PhoneIcon className="size-5" />} label="Call">
+      <Row
+        icon={<PhoneIcon className="size-5" />}
+        label={<T en="Call" mr="फोन" />}
+      >
         <a href={`tel:${shop.phoneTel}`} className="hover:underline">
           {shop.phoneDisplay}
         </a>
@@ -80,25 +90,33 @@ export default function ContactCards() {
             rel="noopener noreferrer"
             className="hover:underline"
           >
-            Chat with us
+            <T en="Chat with us" mr="चॅट करा" />
           </a>
         ) : (
-          <span>Chat with us</span>
+          <span>
+            <T en="Chat with us" mr="चॅट करा" />
+          </span>
         )}
       </Row>
 
-      <Row icon={<ClockIcon className="size-5" />} label="Opening hours">
+      <Row
+        icon={<ClockIcon className="size-5" />}
+        label={<T en="Opening hours" mr="वेळा" />}
+      >
         <ul className="space-y-1">
-          {shop.hours.map(([day, time]) => (
+          {shop.hours.map(([day, time], i) => (
             <li key={day}>
-              <span className="text-emerald-100">{day}:</span> {time}
+              <span className="text-emerald-100">
+                <T en={day} mr={shopMr.hours[i]?.[0]} />:
+              </span>{" "}
+              <T en={time} mr={shopMr.hours[i]?.[1]} />
             </li>
           ))}
         </ul>
       </Row>
 
       <p className="mt-auto border-t border-white/15 pt-5 text-xs text-emerald-100/80">
-        {shop.licence}
+        <T en={shop.licence} mr={shopMr.licence} />
       </p>
     </aside>
   );

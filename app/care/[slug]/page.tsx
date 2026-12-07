@@ -2,9 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Reveal from "../../../components/Reveal";
+import T from "../../../components/T";
 import { careAreas, careSteps } from "../../../lib/care";
+import { careMr, careStepsMr } from "../../../lib/careMr";
 import { accents } from "../../../lib/careTheme";
 import { shop } from "../../../lib/shop";
+import { shopMr } from "../../../lib/shopMr";
 
 export const instant = false;
 
@@ -52,22 +55,21 @@ export default async function CarePage({
   if (!area) notFound();
 
   const a = accents[area.accent];
+  const mr = careMr[area.slug];
   const others = careAreas.filter((x) => x.slug !== area.slug);
-  const index = careAreas.findIndex((x) => x.slug === area.slug);
-  const facts = [
-    "Doctor consultation",
-    "Medicines at the same address",
-    shop.hours[0]?.join(": "),
-  ].filter(Boolean) as string[];
+  const hours0 = shop.hours[0];
+  const hours0Mr = shopMr.hours[0];
 
   return (
     <main className="mx-auto flex w-full max-w-360 flex-col gap-8 px-4 py-6 sm:px-6">
       <nav aria-label="Breadcrumb" className="text-xs text-stone-500">
         <Link href="/" className="link-u">
-          Home
+          <T en="Home" mr="मुख्यपृष्ठ" />
         </Link>{" "}
-        / <span>Areas of care</span> /{" "}
-        <span className="text-stone-700">{area.title}</span>
+        / <T en="Areas of care" mr="आरोग्य सेवा क्षेत्रे" /> /{" "}
+        <span className="text-stone-700">
+          <T en={area.title} mr={mr?.title} />
+        </span>
       </nav>
 
       <section className="relative isolate overflow-hidden rounded-2xl bg-stone-900 text-white shadow-lg">
@@ -81,77 +83,58 @@ export default async function CarePage({
         ) : (
           <div className={`absolute inset-0 -z-10 bg-linear-to-br ${a.card}`} />
         )}
-        <div className="absolute inset-0 -z-10 bg-linear-to-r from-black/85 via-black/55 to-black/10" />
-        <div className="absolute inset-0 -z-10 bg-linear-to-t from-black/50 to-transparent" />
+        <div className="absolute inset-0 -z-10 bg-linear-to-r from-black/85 via-black/60 to-black/20" />
         <div
-          className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full opacity-50 blur-3xl"
+          className="pointer-events-none absolute -left-24 -top-24 -z-10 size-72 rounded-full opacity-50 blur-3xl"
           style={{ background: a.glow }}
         />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-2 -top-8 select-none font-display text-[10rem] leading-none text-white/10"
-        >
-          {String(index + 1).padStart(2, "0")}
-        </span>
 
-        <div className="relative px-6 py-10 sm:px-10 sm:py-14">
+        <div className="relative px-5 py-5 sm:px-8 sm:py-6">
           <div className="max-w-2xl">
             <span
-              className={`inline-block rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] ring-1 ${a.chip}`}
+              className={`inline-block rounded-full px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] ring-1 ${a.chip}`}
             >
-              Areas of care
+              <T en="Areas of care" mr="आरोग्य सेवा क्षेत्रे" />
             </span>
-            <h1 className="mt-4 font-display text-4xl font-semibold leading-tight sm:text-5xl">
-              {area.title}
+            <h1 className="mt-2 font-display text-2xl font-semibold leading-tight sm:text-3xl">
+              <T en={area.title} mr={mr?.title} />
             </h1>
-            <span className={`mt-4 block h-1 w-14 rounded-full ${a.bar}`} />
-            <p className="mt-4 max-w-xl text-base text-white/85 sm:text-lg">
-              {area.short}
+            <p className="mt-1.5 max-w-xl text-sm text-white/85">
+              <T en={area.short} mr={mr?.short} />
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-3 flex flex-wrap gap-2">
               <Link
                 href="/contact"
-                className="btn-shine rounded-full bg-gold-400 px-6 py-2.5 text-sm font-semibold text-stone-900 hover:bg-gold-500"
+                className="btn-shine rounded-full bg-gold-400 px-5 py-2 text-sm font-semibold text-stone-900 hover:bg-gold-500"
               >
-                Book a consultation
+                <T en="Book a consultation" mr="सल्ल्यासाठी वेळ घ्या" />
               </Link>
               <a
                 href={`tel:${shop.phoneTel}`}
-                className="rounded-full border border-white/40 px-6 py-2.5 text-sm font-semibold hover:bg-white/10"
+                className="rounded-full border border-white/40 px-5 py-2 text-sm font-semibold hover:bg-white/10"
               >
-                Call {shop.phoneDisplay}
+                <T en="Call" mr="फोन करा" /> {shop.phoneDisplay}
               </a>
             </div>
-
-            <ul className="mt-6 flex flex-wrap gap-2">
-              {facts.map((f) => (
-                <li
-                  key={f}
-                  className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/90 ring-1 ring-white/15 backdrop-blur"
-                >
-                  {f}
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       </section>
 
       <Reveal>
-        <section className="mx-auto max-w-3xl py-4 text-center">
+        <section className="mx-auto max-w-3xl py-2 text-center">
           <span
             className={`mx-auto mb-5 block h-1 w-12 rounded-full ${a.bar}`}
           />
           <p className="font-display text-xl leading-relaxed text-stone-800 sm:text-2xl">
-            {area.intro}
+            <T en={area.intro} mr={mr?.intro} />
           </p>
         </section>
       </Reveal>
 
       <section>
         <h2 className="font-display text-2xl font-semibold text-stone-900 sm:text-3xl">
-          How we care for you
+          <T en="How we care for you" mr="आम्ही तुमची काळजी कशी घेतो" />
         </h2>
         <div className="mt-6 grid gap-5 md:grid-cols-3">
           {careSteps.map((s, i) => (
@@ -162,8 +145,12 @@ export default async function CarePage({
                 >
                   {i + 1}
                 </span>
-                <h3 className="mt-4 font-semibold text-stone-900">{s.title}</h3>
-                <p className="mt-1 text-sm text-stone-600">{s.text}</p>
+                <h3 className="mt-4 font-semibold text-stone-900">
+                  <T en={s.title} mr={careStepsMr[i]?.title} />
+                </h3>
+                <p className="mt-1 text-sm text-stone-600">
+                  <T en={s.text} mr={careStepsMr[i]?.text} />
+                </p>
               </div>
             </Reveal>
           ))}
@@ -173,13 +160,18 @@ export default async function CarePage({
       <Reveal>
         <section className={`rounded-3xl ${a.soft} p-6 sm:p-10`}>
           <h2 className="font-display text-2xl font-semibold text-stone-900 sm:text-3xl">
-            What we talk about in your consultation
+            <T
+              en="What we talk about in your consultation"
+              mr="सल्ल्यामध्ये आम्ही काय बोलतो"
+            />
           </h2>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2">
-            {area.discuss.map((d) => (
+            {area.discuss.map((d, i) => (
               <li key={d} className={`flex gap-3 ${a.text}`}>
                 <Tick />
-                <span className="text-stone-800">{d}</span>
+                <span className="text-stone-800">
+                  <T en={d} mr={mr?.discuss[i]} />
+                </span>
               </li>
             ))}
           </ul>
@@ -189,7 +181,7 @@ export default async function CarePage({
       {area.gallery && area.gallery.length > 0 && (
         <section>
           <h2 className="font-display text-2xl font-semibold text-stone-900 sm:text-3xl">
-            Inside the clinic
+            <T en="Inside the clinic" mr="क्लिनिकच्या आत" />
           </h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {area.gallery.map((src) => (
@@ -209,24 +201,31 @@ export default async function CarePage({
       <section className="flex flex-col items-start justify-between gap-4 rounded-3xl bg-linear-to-br from-brand-900 to-brand-800 p-6 text-white sm:flex-row sm:items-center sm:p-10">
         <div>
           <h2 className="font-display text-2xl font-semibold sm:text-3xl">
-            Talk to our doctor
+            <T en="Talk to our doctor" mr="आमच्या डॉक्टरांशी बोला" />
           </h2>
-          <p className="mt-2 text-sm text-emerald-100">{shop.doctor}</p>
-          <p className="text-sm text-emerald-100">
-            {shop.hours[0]?.join(": ")}
+          <p className="mt-2 text-sm text-emerald-100">
+            <T en={shop.doctor} mr={shopMr.doctor} />
           </p>
+          {hours0 && (
+            <p className="text-sm text-emerald-100">
+              <T
+                en={`${hours0[0]}: ${hours0[1]}`}
+                mr={hours0Mr ? `${hours0Mr[0]}: ${hours0Mr[1]}` : undefined}
+              />
+            </p>
+          )}
         </div>
         <Link
           href="/contact"
           className="btn-shine rounded-full bg-gold-400 px-7 py-3 text-sm font-semibold text-stone-900 hover:bg-gold-500"
         >
-          Contact the clinic
+          <T en="Contact the clinic" mr="क्लिनिकशी संपर्क करा" />
         </Link>
       </section>
 
       <section>
         <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-stone-500">
-          Other areas of care
+          <T en="Other areas of care" mr="इतर आरोग्य सेवा क्षेत्रे" />
         </h2>
         <div className="mt-4 flex flex-wrap gap-3">
           {others.map((o) => (
@@ -235,14 +234,15 @@ export default async function CarePage({
               href={`/care/${o.slug}`}
               className="rounded-full border border-stone-300 bg-white px-5 py-2 text-sm font-medium text-stone-700 hover:border-brand-600 hover:text-brand-700"
             >
-              {o.title}
+              <T en={o.title} mr={careMr[o.slug]?.title} />
             </Link>
           ))}
         </div>
         <p className="mt-6 text-xs text-stone-500">
-          Information on this page is for general awareness and is not a
-          substitute for medical advice. Please consult a registered
-          practitioner.
+          <T
+            en="Information on this page is for general awareness and is not a substitute for medical advice. Please consult a registered practitioner."
+            mr="या पानावरील माहिती सर्वसाधारण जागरूकतेसाठी आहे; ती वैद्यकीय सल्ल्याला पर्याय नाही. कृपया नोंदणीकृत डॉक्टरांचा सल्ला घ्या."
+          />
         </p>
       </section>
     </main>

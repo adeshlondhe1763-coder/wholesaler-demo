@@ -590,3 +590,10 @@ html[data-lang="mr"] [class*="tracking-"] {
   letter-spacing: 0;
   text-transform: none;
 }
+
+html[data-lang="mr"] .intro-word,
+html[data-lang="mr"] .intro-sub {
+  font-family: var(--font-noto-serif-deva), Georgia, serif;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}

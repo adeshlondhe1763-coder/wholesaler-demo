@@ -1,4 +1,5 @@
 import { LeafIcon } from "../components/Icons";
+import T from "../components/T";
 
 export default function Loading() {
   return (
@@ -17,7 +18,9 @@ export default function Loading() {
           <div className="loading-ring absolute inset-0 rounded-full" />
           <LeafIcon className="size-6 text-brand-700" />
         </div>
-        <span className="sr-only">Loading…</span>
+        <span className="sr-only">
+          <T en="Loading…" mr="लोड होत आहे…" />
+        </span>
       </div>
     </>
   );

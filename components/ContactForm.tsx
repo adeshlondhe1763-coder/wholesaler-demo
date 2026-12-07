@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { ChatIcon } from "./Icons";
+import T from "./T";
 
 export default function ContactForm() {
   const [whatsapp, setWhatsapp] = useState<string | null>(null);
@@ -43,7 +44,7 @@ export default function ContactForm() {
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium text-stone-700">
-          Your name
+          <T en="Your name" mr="तुमचे नाव" />
           <input
             className={field}
             value={name}
@@ -53,7 +54,7 @@ export default function ContactForm() {
           />
         </label>
         <label className="block text-sm font-medium text-stone-700">
-          Phone number
+          <T en="Phone number" mr="फोन नंबर" />
           <input
             className={field}
             value={phone}
@@ -65,7 +66,7 @@ export default function ContactForm() {
         </label>
       </div>
       <label className="block text-sm font-medium text-stone-700">
-        Message
+        <T en="Message" mr="संदेश" />
         <textarea
           className={field}
           rows={4}
@@ -81,11 +82,13 @@ export default function ContactForm() {
         className="flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-6 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ChatIcon className="size-5" />
-        Send on WhatsApp
+        <T en="Send on WhatsApp" mr="WhatsApp वर पाठवा" />
       </button>
       <p className="text-xs text-stone-500">
-        This opens WhatsApp with your message ready. Press send there to reach
-        us.
+        <T
+          en="This opens WhatsApp with your message ready. Press send there to reach us."
+          mr="यामुळे तुमचा संदेश तयार असलेले WhatsApp उघडेल. आमच्यापर्यंत पोहोचण्यासाठी तिथे Send दाबा."
+        />
       </p>
     </div>
   );
