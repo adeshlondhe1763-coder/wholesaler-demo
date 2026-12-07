@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 import { isSaleActive, rupees } from "../lib/pricing";
 import { MAX_CART_ITEMS, useCart, type CartItem } from "./CartProvider";
 import { Illustration, looks } from "./ProductThumb";
 import { CartIcon } from "./Icons";
+import T from "./T";
+import { pick, useLang } from "./useLang";
 
 type Props = { whatsappNumber: string | null; showPrices: boolean };
 
@@ -44,6 +46,7 @@ function QtyControl({
   qty: number;
   onChange: (n: number) => void;
 }) {
+  const lang = useLang();
   const [draft, setDraft] = useState<string | null>(null);
 
   function commit() {
@@ -63,14 +66,14 @@ function QtyControl({
         className={btn}
         onClick={() => onChange(Math.max(1, qty - 1))}
         disabled={qty <= 1}
-        aria-label="Decrease quantity"
+        aria-label={pick(lang, "Decrease quantity", "संख्या कमी करा")}
       >
         −
       </button>
       <input
         className="h-9 w-12 bg-white text-center text-sm font-semibold text-stone-900 outline-none"
         inputMode="numeric"
-        aria-label="Quantity"
+        aria-label={pick(lang, "Quantity", "संख्या")}
         value={draft ?? String(qty)}
         onChange={(e) =>
           setDraft(e.target.value.replace(/\D/g, "").slice(0, 3))
@@ -84,7 +87,7 @@ function QtyControl({
         type="button"
         className={btn}
         onClick={() => onChange(Math.min(999, qty + 1))}
-        aria-label="Increase quantity"
+        aria-label={pick(lang, "Increase quantity", "संख्या वाढवा")}
       >
         +
       </button>
@@ -92,6 +95,7 @@ function QtyControl({
   );
 }
 
+// The message that arrives on the shop's WhatsApp stays in English
 function buildMessage(
   items: CartItem[],
   name: string,
@@ -124,11 +128,12 @@ function buildMessage(
 }
 
 export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
+  const lang = useLang();
   const { items, setQty, removeItem, clear, updatePrices } = useCart();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
-  const [notice, setNotice] = useState<string | null>(null);
+  const [showPriceNotice, setShowPriceNotice] = useState(false);
 
   const idKey = items.map((i) => String(i.id)).join(",");
 
@@ -179,9 +184,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
 
         setUnavailable(gone);
         if (updates.length > 0) updatePrices(updates);
-        setNotice(
-          priceChanged ? "Some prices were updated to today’s prices." : null,
-        );
+        setShowPriceNotice(priceChanged);
       });
 
     return () => {
@@ -221,6 +224,31 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   const field =
     "mt-1 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-stone-900";
 
+  let hint: ReactNode = null;
+  if (number && !canSend) {
+    if (available.length === 0)
+      hint = (
+        <T
+          en="Add an available item to place an order."
+          mr="ऑर्डर देण्यासाठी उपलब्ध औषध टाका."
+        />
+      );
+    else if (!nameOk)
+      hint = (
+        <T
+          en="Enter your name to send your order."
+          mr="ऑर्डर पाठवण्यासाठी तुमचे नाव लिहा."
+        />
+      );
+    else if (!phoneOk)
+      hint = (
+        <T
+          en="Enter a valid phone number to send your order."
+          mr="ऑर्डर पाठवण्यासाठी योग्य फोन नंबर लिहा."
+        />
+      );
+  }
+
   if (items.length === 0) {
     return (
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
@@ -228,16 +256,19 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           <CartIcon className="size-10" />
         </div>
         <h1 className="mt-6 text-2xl font-semibold text-stone-900">
-          Your cart is empty
+          <T en="Your cart is empty" mr="तुमचे कार्ट रिकामे आहे" />
         </h1>
         <p className="mt-2 text-stone-600">
-          Browse our medicines and add what you need.
+          <T
+            en="Browse our medicines and add what you need."
+            mr="आमची औषधे पाहा आणि हवी ती कार्टमध्ये टाका."
+          />
         </p>
         <Link
           href="/products"
           className="mt-6 inline-block rounded-full bg-brand-700 px-7 py-3 text-sm font-semibold text-white hover:bg-brand-800"
         >
-          Browse medicines
+          <T en="Browse medicines" mr="औषधे पाहा" />
         </Link>
       </main>
     );
@@ -246,15 +277,20 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
       <div className="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-900">
-        Prices shown are today’s prices. We confirm availability and delivery
-        with you on WhatsApp.
+        <T
+          en="Prices shown are today’s prices. We confirm availability and delivery with you on WhatsApp."
+          mr="दाखवलेल्या किमती आजच्या आहेत. उपलब्धता आणि डिलिव्हरी आम्ही WhatsApp वर तुमच्याशी निश्चित करतो."
+        />
       </div>
-      {notice && (
+      {showPriceNotice && (
         <div
           className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
           role="status"
         >
-          {notice}
+          <T
+            en="Some prices were updated to today’s prices."
+            mr="काही किमती आजच्या किमतींनुसार बदलल्या आहेत."
+          />
         </div>
       )}
 
@@ -263,17 +299,28 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           <section className="overflow-hidden rounded-xl border border-stone-200 bg-white">
             <div className="flex items-center justify-between bg-brand-50 px-4 py-3">
               <h1 className="font-semibold text-stone-900">
-                Total {items.length} {items.length === 1 ? "item" : "items"}
+                <T
+                  en={`Total ${items.length} ${items.length === 1 ? "item" : "items"}`}
+                  mr={`एकूण ${items.length} औषधे`}
+                />
               </h1>
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm("Remove everything from your cart?"))
+                  if (
+                    window.confirm(
+                      pick(
+                        lang,
+                        "Remove everything from your cart?",
+                        "कार्टमधील सर्व काही काढायचे का?",
+                      ),
+                    )
+                  )
                     clear();
                 }}
                 className="text-sm font-medium text-brand-700 hover:underline"
               >
-                Remove all items
+                <T en="Remove all items" mr="सर्व काढा" />
               </button>
             </div>
 
@@ -313,8 +360,10 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
 
                         {gone ? (
                           <p className="mt-2 text-sm font-medium text-rose-700">
-                            No longer available. This item is left out of your
-                            order.
+                            <T
+                              en="No longer available. This item is left out of your order."
+                              mr="आता उपलब्ध नाही. हे औषध तुमच्या ऑर्डरमध्ये धरलेले नाही."
+                            />
                           </p>
                         ) : (
                           showPrices && (
@@ -330,8 +379,8 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                                 {rupees(it.unitPrice)}
                               </span>
                               {off > 0 && (
-                                <span className="rounded bg-coral-600/10 px-2 py-0.5 text-xs font-semibold text-coral-700">
-                                  {off}% OFF
+                                <span className="rounded bg-rose-600/10 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                                  <T en={`${off}% OFF`} mr={`${off}% सूट`} />
                                 </span>
                               )}
                             </p>
@@ -342,8 +391,10 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                           it.stockQty != null &&
                           it.qty > it.stockQty && (
                             <p className="mt-1 text-xs font-medium text-amber-700">
-                              Only {it.stockQty} in stock. We’ll confirm what we
-                              can supply on WhatsApp.
+                              <T
+                                en={`Only ${it.stockQty} in stock. We’ll confirm what we can supply on WhatsApp.`}
+                                mr={`फक्त ${it.stockQty} उपलब्ध आहेत. किती देता येईल ते आम्ही WhatsApp वर कळवू.`}
+                              />
                             </p>
                           )}
                       </div>
@@ -361,7 +412,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                       <div className="flex items-center gap-5">
                         {!gone && showPrices && (
                           <p className="text-sm text-stone-600">
-                            Sub total:{" "}
+                            <T en="Sub total:" mr="एकूण:" />{" "}
                             <span className="font-semibold text-stone-900">
                               {rupees(r2(it.unitPrice * it.qty))}
                             </span>
@@ -372,7 +423,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                           onClick={() => removeItem(it.id)}
                           className="text-sm font-medium text-rose-700 hover:underline"
                         >
-                          Remove
+                          <T en="Remove" mr="काढा" />
                         </button>
                       </div>
                     </div>
@@ -384,19 +435,26 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
 
           {items.length >= MAX_CART_ITEMS && (
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              Your cart holds up to {MAX_CART_ITEMS} different medicines. Send
-              this order first, then start a new one.
+              <T
+                en={`Your cart holds up to ${MAX_CART_ITEMS} different medicines. Send this order first, then start a new one.`}
+                mr={`तुमच्या कार्टमध्ये जास्तीत जास्त ${MAX_CART_ITEMS} वेगवेगळी औषधे राहू शकतात. आधी ही ऑर्डर पाठवा, मग नवीन सुरू करा.`}
+              />
             </p>
           )}
 
           <section className="rounded-xl border border-stone-200 bg-white p-5">
-            <h2 className="font-semibold text-stone-900">Your details</h2>
+            <h2 className="font-semibold text-stone-900">
+              <T en="Your details" mr="तुमची माहिती" />
+            </h2>
             <p className="mt-1 text-sm text-stone-500">
-              So we know who to reply to on WhatsApp.
+              <T
+                en="So we know who to reply to on WhatsApp."
+                mr="WhatsApp वर कोणाला उत्तर द्यायचे ते कळावे म्हणून."
+              />
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-medium text-stone-700">
-                Your name
+                <T en="Your name" mr="तुमचे नाव" />
                 <input
                   className={field}
                   value={name}
@@ -406,7 +464,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                 />
               </label>
               <label className="block text-sm font-medium text-stone-700">
-                Phone number
+                <T en="Phone number" mr="फोन नंबर" />
                 <input
                   className={field}
                   value={phone}
@@ -422,30 +480,41 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
 
         <aside className="overflow-hidden rounded-xl border border-stone-200 bg-white lg:sticky lg:top-40">
           <h2 className="bg-brand-50 px-4 py-3 font-semibold text-stone-900">
-            Payment details
+            <T en="Payment details" mr="बिलाचा तपशील" />
           </h2>
           <dl className="space-y-3 px-4 py-4 text-sm">
             <div className="flex justify-between text-stone-600">
               <dt>
-                Items ({units} {units === 1 ? "unit" : "units"})
+                <T
+                  en={`Items (${units} ${units === 1 ? "unit" : "units"})`}
+                  mr={`औषधे (${units} नग)`}
+                />
               </dt>
               <dd>{available.length}</dd>
             </div>
             {showPrices && (
               <>
                 <div className="flex justify-between text-stone-700">
-                  <dt>Total at regular price</dt>
+                  <dt>
+                    <T en="Total at regular price" mr="मूळ किमतीनुसार एकूण" />
+                  </dt>
                   <dd>{rupees(regularTotal)}</dd>
                 </div>
                 {saved > 0 && (
                   <div className="flex justify-between text-emerald-700">
-                    <dt>Item discount</dt>
+                    <dt>
+                      <T en="Item discount" mr="सूट" />
+                    </dt>
                     <dd>− {rupees(saved)}</dd>
                   </div>
                 )}
                 <div className="flex justify-between text-stone-700">
-                  <dt>Delivery</dt>
-                  <dd className="text-right">Confirmed on WhatsApp</dd>
+                  <dt>
+                    <T en="Delivery" mr="डिलिव्हरी" />
+                  </dt>
+                  <dd className="text-right">
+                    <T en="Confirmed on WhatsApp" mr="WhatsApp वर ठरवू" />
+                  </dd>
                 </div>
               </>
             )}
@@ -453,7 +522,9 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
 
           {showPrices && saved > 0 && (
             <div className="flex justify-between bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
-              <span>You saved</span>
+              <span>
+                <T en="You saved" mr="तुमची बचत" />
+              </span>
               <span>{rupees(saved)}</span>
             </div>
           )}
@@ -461,7 +532,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           {showPrices && (
             <div className="flex items-baseline justify-between border-t border-stone-100 px-4 py-4">
               <span className="font-semibold text-stone-900">
-                Estimated total
+                <T en="Estimated total" mr="अंदाजे एकूण" />
               </span>
               <span className="text-xl font-semibold text-stone-900">
                 {rupees(total)}
@@ -476,36 +547,30 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
               disabled={!canSend}
               className="w-full rounded-md bg-[#25D366] px-6 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Send order on WhatsApp
+              <T en="Send order on WhatsApp" mr="ऑर्डर WhatsApp वर पाठवा" />
             </button>
 
             {!number && (
               <p className="mt-3 text-xs text-rose-700">
-                Ordering is temporarily unavailable. Please contact the shop
-                directly.
+                <T
+                  en="Ordering is temporarily unavailable. Please contact the shop directly."
+                  mr="ऑर्डर सध्या उपलब्ध नाही. कृपया दुकानात थेट संपर्क करा."
+                />
               </p>
             )}
-            {number && !canSend && (
-              <p className="mt-3 text-xs text-stone-500">
-                {available.length === 0
-                  ? "Add an available item to place an order."
-                  : !nameOk
-                    ? "Enter your name to send your order."
-                    : !phoneOk
-                      ? "Enter a valid phone number to send your order."
-                      : ""}
-              </p>
-            )}
+            {hint && <p className="mt-3 text-xs text-stone-500">{hint}</p>}
 
             <p className="mt-4 text-xs leading-relaxed text-stone-500">
-              No payment is taken on this website. Totals are estimates and the
-              final price is confirmed with you on WhatsApp.
+              <T
+                en="No payment is taken on this website. Totals are estimates and the final price is confirmed with you on WhatsApp."
+                mr="या वेबसाईटवर पैसे घेतले जात नाहीत. एकूण रक्कम अंदाजे आहे; अंतिम किंमत आम्ही WhatsApp वर तुम्हाला सांगू."
+              />
             </p>
             <Link
               href="/products"
               className="mt-3 inline-block text-sm font-medium text-brand-700 underline"
             >
-              Continue shopping
+              <T en="Continue shopping" mr="खरेदी सुरू ठेवा" />
             </Link>
           </div>
         </aside>

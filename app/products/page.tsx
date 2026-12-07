@@ -1,12 +1,17 @@
 import Link from "next/link";
-import { supabase } from "../../lib/supabase";
 import { connection } from "next/server";
+import type { ReactNode } from "react";
+import { supabase } from "../../lib/supabase";
 import ProductCard, {
   type ProductCardData,
 } from "../../components/ProductCard";
 import ProductsPoster, {
   type PosterItem,
 } from "../../components/ProductsPoster";
+import ProductFilters from "../../components/ProductFilters";
+import WhatsAppAsk from "../../components/WhatsAppAsk";
+import CategoryLabel from "../../components/CategoryLabel";
+import T from "../../components/T";
 
 export const instant = false;
 export const metadata = { title: "Our medicines" };
@@ -18,49 +23,58 @@ const posterCols =
 type SearchParams = { [key: string]: string | string[] | undefined };
 type Filters = { q: string; brand: string; category: string; view: string };
 
-const categoryInfo: Record<string, { dot: string; blurb: string }> = {
+const categoryInfo: Record<string, { dot: string; en: string; mr: string }> = {
   Dilutions: {
     dot: "bg-blue-500",
-    blurb:
-      "Liquid medicines prepared by serial dilution and sold by potency, such as 30C and 200C.",
+    en: "Liquid medicines prepared by serial dilution and sold by potency, such as 30C and 200C.",
+    mr: "क्रमाने पातळ करून तयार केलेली द्रव औषधे, 30C आणि 200C अशा पोटेन्सीनुसार मिळतात.",
   },
   "Mother Tinctures": {
     dot: "bg-amber-500",
-    blurb:
-      "Plant extracts in alcohol, marked Q. They are the starting point for many dilutions.",
+    en: "Plant extracts in alcohol, marked Q. They are the starting point for many dilutions.",
+    mr: "अल्कोहोलमध्ये बनवलेले वनस्पतींचे अर्क, Q अशी खूण असते. अनेक डायल्युशन यांपासूनच तयार होतात.",
   },
   "Biochemic Tablets": {
     dot: "bg-sky-500",
-    blurb: "Tissue-salt tablets, usually sold in 6X and 12X potencies.",
+    en: "Tissue-salt tablets, usually sold in 6X and 12X potencies.",
+    mr: "टिश्यू-सॉल्ट गोळ्या, साधारणपणे 6X आणि 12X पोटेन्सीमध्ये मिळतात.",
   },
   "Ointments & Oils": {
     dot: "bg-rose-500",
-    blurb: "Preparations for external use only.",
+    en: "Preparations for external use only.",
+    mr: "फक्त बाहेरून लावण्यासाठी.",
   },
   "Tonics & Syrups": {
     dot: "bg-violet-500",
-    blurb: "Liquid preparations taken by the spoonful.",
+    en: "Liquid preparations taken by the spoonful.",
+    mr: "चमच्याने घ्यायची द्रव औषधे.",
   },
   Drops: {
     dot: "bg-cyan-500",
-    blurb: "Ready-to-use drops. Check each label for how it is used.",
+    en: "Ready-to-use drops. Check each label for how it is used.",
+    mr: "थेट वापरायचे ड्रॉप्स. कसे वापरायचे ते प्रत्येक लेबलवर पाहा.",
   },
 };
 
-const viewInfo: Record<string, { title: string; blurb: string; box: string }> =
-  {
-    new: {
-      title: "New arrivals",
-      blurb: "The most recently added medicines, newest first.",
-      box: "border-indigo-200 bg-indigo-50",
-    },
-    sale: {
-      title: "Offers",
-      blurb:
-        "Medicines with a live discount. Prices return to normal when an offer ends.",
-      box: "border-cream-200 bg-cream-100",
-    },
-  };
+const viewInfo: Record<
+  string,
+  { titleEn: string; titleMr: string; en: string; mr: string; box: string }
+> = {
+  new: {
+    titleEn: "New arrivals",
+    titleMr: "नवीन औषधे",
+    en: "The most recently added medicines, newest first.",
+    mr: "नुकतीच जोडलेली औषधे, सर्वात नवीन आधी.",
+    box: "border-indigo-200 bg-indigo-50",
+  },
+  sale: {
+    titleEn: "Offers",
+    titleMr: "ऑफर्स",
+    en: "Medicines with a live discount. Prices return to normal when an offer ends.",
+    mr: "सध्या सूट सुरू असलेली औषधे. ऑफर संपल्यावर किमती पूर्वीप्रमाणे होतात.",
+    box: "border-cream-200 bg-cream-100",
+  },
+};
 
 function buildHref(f: Filters, page = 1) {
   const p = new URLSearchParams();
@@ -82,7 +96,7 @@ function Chip({
   href: string;
   active: boolean;
   dot?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <Link
@@ -207,8 +221,8 @@ export default async function ProductsPage({
     (_, i) => pageStart + i,
   );
 
-  const field =
-    "w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20";
+  const from = start + 1;
+  const to = start + products.length;
   const pill =
     "flex size-10 items-center justify-center rounded-full border text-sm font-medium";
 
@@ -222,10 +236,10 @@ export default async function ProductsPage({
 
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">
-          The full range
+          <T en="The full range" mr="संपूर्ण संग्रह" />
         </p>
         <h1 className="mt-1 font-display text-3xl font-semibold text-stone-900 sm:text-4xl">
-          Our medicines
+          <T en="Our medicines" mr="आमची औषधे" />
         </h1>
       </header>
 
@@ -239,7 +253,7 @@ export default async function ProductsPage({
             href={buildHref({ ...filters, category: "" })}
             active={!category}
           >
-            All medicines
+            <T en="All medicines" mr="सर्व औषधे" />
           </Chip>
           {categories.map((c) => (
             <Chip
@@ -248,15 +262,19 @@ export default async function ProductsPage({
               active={category === c.category}
               dot={categoryInfo[c.category]?.dot}
             >
-              {c.category}
+              <CategoryLabel name={c.category} />
             </Chip>
           ))}
         </div>
 
         {vInfo && (
           <div className={`mt-4 rounded-2xl border p-4 ${vInfo.box}`}>
-            <p className="font-semibold text-stone-900">{vInfo.title}</p>
-            <p className="text-sm text-stone-600">{vInfo.blurb}</p>
+            <p className="font-semibold text-stone-900">
+              <T en={vInfo.titleEn} mr={vInfo.titleMr} />
+            </p>
+            <p className="text-sm text-stone-600">
+              <T en={vInfo.en} mr={vInfo.mr} />
+            </p>
           </div>
         )}
 
@@ -266,54 +284,41 @@ export default async function ProductsPage({
               className={`mt-1.5 size-3 shrink-0 rounded-full ${info.dot}`}
             />
             <div>
-              <p className="font-semibold text-stone-900">{category}</p>
-              <p className="text-sm text-stone-600">{info.blurb}</p>
+              <p className="font-semibold text-stone-900">
+                <CategoryLabel name={category} />
+              </p>
+              <p className="text-sm text-stone-600">
+                <T en={info.en} mr={info.mr} />
+              </p>
             </div>
           </div>
         )}
 
-        <form
-          className="mt-4 grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 sm:grid-cols-[1fr_14rem_auto]"
-          action="/products"
-          method="get"
-        >
-          {category && <input type="hidden" name="category" value={category} />}
-          {view && <input type="hidden" name="view" value={view} />}
-          <input
-            className={field}
-            type="text"
-            name="q"
-            placeholder="Search by medicine, brand or category"
-            defaultValue={q}
-          />
-          <select className={field} name="brand" defaultValue={brand}>
-            <option value="">All brands</option>
-            {brands.map((option) => (
-              <option key={option.brand} value={option.brand}>
-                {option.brand}
-              </option>
-            ))}
-          </select>
-          <button
-            className="rounded-lg bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white"
-            type="submit"
-          >
-            Search
-          </button>
-        </form>
+        <ProductFilters
+          q={q}
+          brand={brand}
+          category={category}
+          view={view}
+          brands={brands.map((b) => b.brand as string)}
+        />
 
         <div className="mt-4 flex items-center justify-between text-sm text-stone-600">
           <span>
-            {total === 0
-              ? "No products"
-              : `Showing ${start + 1}–${start + products.length} of ${total} ${total === 1 ? "product" : "products"}`}
+            {total === 0 ? (
+              <T en="No products" mr="औषधे नाहीत" />
+            ) : (
+              <T
+                en={`Showing ${from}–${to} of ${total} ${total === 1 ? "product" : "products"}`}
+                mr={`${total} पैकी ${from}–${to} औषधे`}
+              />
+            )}
           </span>
           {hasFilters && (
             <Link
               className="font-medium text-brand-700 underline"
               href="/products"
             >
-              Clear filters
+              <T en="Clear filters" mr="फिल्टर काढा" />
             </Link>
           )}
         </div>
@@ -322,21 +327,26 @@ export default async function ProductsPage({
       {products.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
           <p className="font-display text-2xl font-semibold text-stone-900">
-            No medicines match that search
+            <T
+              en="No medicines match that search"
+              mr="या शोधाशी जुळणारे औषध सापडले नाही"
+            />
           </p>
           <p className="mx-auto mt-2 max-w-md text-sm text-stone-600">
-            Try fewer words, check the spelling, or clear the filters to see the
-            full range.
+            <T
+              en="Try fewer words, check the spelling, or clear the filters to see the full range."
+              mr="कमी शब्द वापरून पाहा, स्पेलिंग तपासा किंवा सर्व औषधे पाहण्यासाठी फिल्टर काढा."
+            />
           </p>
           <Link
             href="/products"
             className="mt-6 inline-block rounded-full bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white"
           >
-            Show all medicines
+            <T en="Show all medicines" mr="सर्व औषधे दाखवा" />
           </Link>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {products.map((product) => (
             <li key={product.id}>
               <ProductCard
@@ -358,11 +368,11 @@ export default async function ProductsPage({
               href={buildHref(filters, requestedPage - 1)}
               className="rounded-full border border-stone-300 bg-white px-5 py-2 text-sm font-medium text-stone-800 hover:border-brand-600"
             >
-              Previous
+              <T en="Previous" mr="मागील" />
             </Link>
           ) : (
             <span className="rounded-full border border-stone-200 px-5 py-2 text-sm text-stone-400">
-              Previous
+              <T en="Previous" mr="मागील" />
             </span>
           )}
           {pageNumbers.map((n) => (
@@ -380,11 +390,11 @@ export default async function ProductsPage({
               href={buildHref(filters, requestedPage + 1)}
               className="rounded-full border border-stone-300 bg-white px-5 py-2 text-sm font-medium text-stone-800 hover:border-brand-600"
             >
-              Next
+              <T en="Next" mr="पुढील" />
             </Link>
           ) : (
             <span className="rounded-full border border-stone-200 px-5 py-2 text-sm text-stone-400">
-              Next
+              <T en="Next" mr="पुढील" />
             </span>
           )}
         </nav>
@@ -394,20 +404,16 @@ export default async function ProductsPage({
         <section className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-900 to-brand-800 p-6 text-white sm:flex-row sm:items-center sm:p-8">
           <div>
             <h2 className="font-display text-2xl font-semibold">
-              Can’t find a medicine?
+              <T en="Can’t find a medicine?" mr="औषध सापडत नाही का?" />
             </h2>
             <p className="mt-1 text-sm text-emerald-100">
-              Ask us on WhatsApp and tell us what you need.
+              <T
+                en="Ask us on WhatsApp and tell us what you need."
+                mr="WhatsApp वर आम्हाला विचारा आणि काय हवे ते सांगा."
+              />
             </p>
           </div>
-          <a
-            href={`https://wa.me/${wa}?text=${encodeURIComponent("Hello, I am looking for a medicine that I could not find on your website.")}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-full bg-gold-400 px-6 py-3 text-sm font-semibold text-stone-900 hover:bg-gold-500"
-          >
-            Ask on WhatsApp
-          </a>
+          <WhatsAppAsk number={wa} />
         </section>
       )}
     </main>
