@@ -108,6 +108,7 @@ export default async function ProductDetailPage({
 
   return (
     <ProductDetailClient
+      key={product.id}
       initialId={product.id}
       variants={variants}
       showPrices={settingsRes.data.show_prices as boolean}

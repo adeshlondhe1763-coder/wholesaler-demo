@@ -56,11 +56,10 @@ export default function ProductDetailClient({
   nowMs,
 }: Props) {
   const lang = useLang();
-  const [selectedId, setSelectedId] = useState(initialId);
   const [qty, setQty] = useState(1);
   const [draft, setDraft] = useState<string | null>(null);
 
-  const product = variants.find((v) => v.id === selectedId) ?? variants[0];
+  const product = variants.find((v) => v.id === initialId) ?? variants[0];
   const outOfStock = product.in_stock === false;
 
   const onSale =
@@ -104,15 +103,6 @@ export default function ProductDetailClient({
       `नमस्कार, मला ${product.name}${product.potency ? ` (${product.potency})` : ""}${product.pack_size ? `, ${product.pack_size}` : ""} या औषधाबद्दल विचारायचे आहे.`,
     ),
   );
-
-  function selectVariant(id: number) {
-    setSelectedId(id);
-    setQty(1);
-    setDraft(null);
-    if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", `/products/${id}`);
-    }
-  }
 
   function commitQty() {
     if (draft === null) return;
@@ -295,11 +285,11 @@ export default function ProductDetailClient({
                   const active = v.id === product.id;
                   const vOut = v.in_stock === false;
                   return (
-                    <button
+                    <Link
                       key={v.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => selectVariant(v.id)}
+                      href={`/products/${v.id}`}
+                      scroll={false}
+                      aria-current={active ? "page" : undefined}
                       className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
                         active
                           ? "border-brand-700 bg-brand-700 text-white shadow-sm"
@@ -307,7 +297,7 @@ export default function ProductDetailClient({
                       } ${vOut && !active ? "opacity-60" : ""}`}
                     >
                       {variantLabel(v)}
-                    </button>
+                    </Link>
                   );
                 })}
               </div>
