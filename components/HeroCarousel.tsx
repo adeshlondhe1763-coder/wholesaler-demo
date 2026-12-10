@@ -58,7 +58,7 @@ function Ghost({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-export function BottleTrio() {
+function BottleTrio() {
   const b = shop.brands;
   return (
     <div className="relative mx-auto h-52 w-full max-w-sm">

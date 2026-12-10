@@ -1,6 +1,6 @@
 import T from "./T";
 
-export const categoryMr: Record<string, string> = {
+const categoryMr: Record<string, string> = {
   Dilutions: "डायल्युशन",
   "Mother Tinctures": "मदर टिंक्चर",
   "Biochemic Tablets": "बायोकेमिक गोळ्या",

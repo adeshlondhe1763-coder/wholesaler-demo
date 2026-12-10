@@ -194,26 +194,6 @@ export function useCart() {
   return context;
 }
 
-export function CartLink() {
-  const { totalCount } = useCart();
-
-  return (
-    <Link
-      aria-label={`Cart, ${totalCount} items`}
-      className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
-      href="/cart"
-    >
-      <CartIcon className="size-5 shrink-0" />
-      <span className="hidden sm:inline">Cart</span>
-      {totalCount > 0 && (
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-semibold text-emerald-800">
-          {totalCount}
-        </span>
-      )}
-    </Link>
-  );
-}
-
 export function CartIconLink() {
   const { totalCount } = useCart();
 

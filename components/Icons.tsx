@@ -46,24 +46,6 @@ export function LeafIcon({ className = "h-6 w-6" }: P) {
   );
 }
 
-export function BottleIcon({ className = "h-6 w-6" }: P) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V3z" />
-      <path d="M7 13h10" />
-    </svg>
-  );
-}
-
-export function PillIcon({ className = "h-6 w-6" }: P) {
-  return (
-    <svg {...base} className={className}>
-      <circle cx="12" cy="12" r="8" />
-      <path d="M6.5 17.5l11-11" />
-    </svg>
-  );
-}
-
 export function PhoneIcon({ className = "h-6 w-6" }: P) {
   return (
     <svg {...base} className={className}>
