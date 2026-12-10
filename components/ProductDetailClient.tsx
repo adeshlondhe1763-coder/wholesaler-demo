@@ -30,6 +30,8 @@ export type ProductDetailItem = {
   image_url: string | null;
   stock_qty: number | null;
   stock_updated_at: string | null;
+  description_en?: string | null;
+  description_mr?: string | null;
 };
 
 type Props = {
@@ -92,6 +94,12 @@ export default function ProductDetailClient({
     product.stock_qty != null &&
     product.stock_qty > 0 &&
     product.stock_qty <= LOW_STOCK_AT;
+
+  const descEn = product.description_en?.trim() || "";
+  const descMr = product.description_mr?.trim() || "";
+  const hasDesc = Boolean(descEn || descMr);
+  const descVisibilityClass =
+    descEn && !descMr ? "t-en" : !descEn && descMr ? "t-mr" : "";
 
   const look =
     (product.category && looks[product.category]) || looks.Dilutions;
@@ -405,6 +413,27 @@ export default function ProductDetailClient({
           </div>
         </div>
       </section>
+
+      {hasDesc && (
+        <section
+          aria-labelledby="about-medicine-title"
+          className={`rounded-2xl border border-stone-200 bg-white p-5 sm:p-7 ${descVisibilityClass}`}
+        >
+          <h2
+            id="about-medicine-title"
+            className="font-display text-xl font-semibold text-stone-900 sm:text-2xl"
+          >
+            <T en="About this medicine" mr="या औषधाविषयी" />
+          </h2>
+          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-stone-700 sm:text-base">
+            {descEn && descMr ? (
+              <T en={descEn} mr={descMr} />
+            ) : (
+              descEn || descMr
+            )}
+          </p>
+        </section>
+      )}
 
       <PotencyGuide />
     </main>

@@ -10,9 +10,6 @@ import { supabase } from "../../../lib/supabase";
 
 export const instant = false;
 
-const cols =
-  "id, name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, image_url, stock_qty, stock_updated_at";
-
 function parseId(raw: string): number | null {
   if (!/^\d+$/.test(raw)) return null;
   const n = Number(raw);
@@ -24,7 +21,7 @@ const getProduct = cache(async (rawId: string) => {
   if (id === null) return null;
   const { data, error } = await supabase
     .from("products")
-    .select(cols)
+    .select("*")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
@@ -85,7 +82,7 @@ export default async function ProductDetailPage({
     product.brand
       ? supabase
           .from("products")
-          .select(cols)
+          .select("*")
           .eq("name", product.name)
           .eq("brand", product.brand)
           .is("deleted_at", null)
