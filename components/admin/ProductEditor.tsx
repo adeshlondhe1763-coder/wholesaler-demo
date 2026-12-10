@@ -2,6 +2,14 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
+import {
+  compressProductImage,
+  deleteProductImageByPath,
+  deleteProductImageByUrl,
+  uploadProductImage,
+  validateImageFile,
+  type CompressedImage,
+} from "../../lib/productImage";
 import { supabase } from "../../lib/supabase";
 import Confirm from "./Confirm";
 import { Alert, Card, Field, Icon, PageHeader, Toggle, btn, field } from "./ui";
@@ -42,6 +50,12 @@ const blank: Form = {
 
 type Orig = { sale_price: number | null; sale_ends_at: string | null };
 
+type PendingPhoto = {
+  compressed: CompressedImage;
+  previewUrl: string;
+  sizeKb: number;
+};
+
 const pad = (n: number) => String(n).padStart(2, "0");
 const time = (s: string | null) => (s ? new Date(s).getTime() : null);
 
@@ -49,26 +63,6 @@ function toLocalInput(iso: string | null) {
   if (!iso) return "";
   const d = new Date(iso);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-async function resizeToWebp(file: File, maxWidth = 900): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxWidth / bitmap.width);
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("This browser cannot process images.");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  const blob: Blob | null = await new Promise((resolve) =>
-    canvas.toBlob(resolve, "image/webp", 0.82),
-  );
-  if (!blob) throw new Error("Could not convert the image.");
-  return blob;
 }
 
 function friendly(message: string) {
@@ -99,6 +93,8 @@ export default function ProductEditor({ productId }: { productId?: number }) {
   const isNew = productId === undefined;
   const [f, setF] = useState<Form>(blank);
   const [orig, setOrig] = useState<Orig | null>(null);
+  const [origImageUrl, setOrigImageUrl] = useState<string | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<PendingPhoto | null>(null);
   const [hasDescCols, setHasDescCols] = useState(true);
   const [loaded, setLoaded] = useState(isNew);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -107,11 +103,22 @@ export default function ProductEditor({ productId }: { productId?: number }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [showLink, setShowLink] = useState(false);
   const [binOpen, setBinOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    previewUrlRef.current = pendingPhoto?.previewUrl ?? null;
+  }, [pendingPhoto]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    };
+  }, []);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
     setF((p) => ({ ...p, [key]: value }));
@@ -155,6 +162,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
           sale_price: data.sale_price,
           sale_ends_at: data.sale_ends_at,
         });
+        setOrigImageUrl(data.image_url ?? null);
         setHasDescCols("description_en" in data && "description_mr" in data);
         setF({
           name: data.name ?? "",
@@ -183,42 +191,43 @@ export default function ProductEditor({ productId }: { productId?: number }) {
     };
   }, [productId]);
 
+  function clearPendingPhoto() {
+    setPendingPhoto((cur) => {
+      if (cur) URL.revokeObjectURL(cur.previewUrl);
+      return null;
+    });
+  }
+
   async function onPick(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setPhotoError("Please choose an image file.");
+    const problem = validateImageFile(file);
+    if (problem) {
+      setPhotoError(problem);
       return;
     }
-    if (file.size > 12 * 1024 * 1024) {
-      setPhotoError("That file is larger than 12 MB.");
-      return;
-    }
-    setUploading(true);
+    setPreparingPhoto(true);
     setPhotoError(null);
     try {
-      const blob = await resizeToWebp(file);
-      const path = `products/${crypto.randomUUID()}.webp`;
-      const { error: upErr } = await supabase.storage
-        .from("product-images")
-        .upload(path, blob, {
-          contentType: "image/webp",
-          cacheControl: "31536000",
-        });
-      if (upErr) throw upErr;
-      const { data } = supabase.storage
-        .from("product-images")
-        .getPublicUrl(path);
-      set("image_url", data.publicUrl);
+      const compressed = await compressProductImage(file);
+      const previewUrl = URL.createObjectURL(compressed.blob);
+      setPendingPhoto((prev) => {
+        if (prev) URL.revokeObjectURL(prev.previewUrl);
+        return {
+          compressed,
+          previewUrl,
+          sizeKb: Math.max(1, Math.round(compressed.blob.size / 1024)),
+        };
+      });
     } catch (err) {
       setPhotoError(
         err instanceof Error
           ? err.message
-          : "The upload failed. Please try again.",
+          : "Could not process the image. Please try another file.",
       );
     } finally {
-      setUploading(false);
+      setPreparingPhoto(false);
     }
   }
 
@@ -260,6 +269,31 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       return;
     }
     setSaving(true);
+    setPhotoError(null);
+
+    let uploadedPath: string | null = null;
+    let uploadedUrl: string | null = null;
+    if (pendingPhoto) {
+      try {
+        const res = await uploadProductImage(
+          supabase,
+          productId,
+          pendingPhoto.compressed,
+        );
+        uploadedPath = res.path;
+        uploadedUrl = res.publicUrl;
+      } catch (err) {
+        setSaving(false);
+        setError(
+          err instanceof Error
+            ? `Photo upload failed: ${err.message}`
+            : "Photo upload failed. Please try again.",
+        );
+        return;
+      }
+    }
+
+    const finalImageUrl = uploadedUrl ?? (f.image_url.trim() || null);
     const salePrice = f.sale_price.trim() ? Number(f.sale_price) : null;
     const saleEnd =
       salePrice !== null && f.sale_ends_at
@@ -281,7 +315,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       stock_qty: f.stock_qty.trim() ? Math.floor(Number(f.stock_qty)) : null,
       marg_code: f.marg_code.trim() || null,
       in_stock: f.in_stock,
-      image_url: f.image_url.trim() || null,
+      image_url: finalImageUrl,
     };
 
     if (hasDescCols || hasDescInput) {
@@ -296,11 +330,14 @@ export default function ProductEditor({ productId }: { productId?: number }) {
         delete payload.description_mr;
         ({ error: err } = await supabase.from("products").insert(payload));
       }
-      setSaving(false);
       if (err) {
+        if (uploadedPath) await deleteProductImageByPath(supabase, uploadedPath);
+        setSaving(false);
         setError(friendly(err.message));
         return;
       }
+      clearPendingPhoto();
+      setSaving(false);
       router.push("/admin/products");
       return;
     }
@@ -324,12 +361,23 @@ export default function ProductEditor({ productId }: { productId?: number }) {
         .update(payload)
         .eq("id", productId));
     }
-    setSaving(false);
     if (err) {
+      if (uploadedPath) await deleteProductImageByPath(supabase, uploadedPath);
+      setSaving(false);
       setError(friendly(err.message));
       return;
     }
+
+    // Only delete the old Storage file after the database update succeeds
+    if (origImageUrl && origImageUrl !== finalImageUrl) {
+      await deleteProductImageByUrl(supabase, origImageUrl);
+    }
+
+    clearPendingPhoto();
+    setOrigImageUrl(finalImageUrl);
+    set("image_url", finalImageUrl ?? "");
     setOrig({ sale_price: salePrice, sale_ends_at: saleEnd });
+    setSaving(false);
     setSaved(true);
   }
 
@@ -571,14 +619,14 @@ export default function ProductEditor({ productId }: { productId?: number }) {
         <div className="space-y-6 lg:sticky lg:top-6 lg:self-start">
           <Card
             title="Photo"
-            description="A plain background works best. It is resized automatically."
+            description="JPG, PNG, or WebP up to 10 MB. Resized to max 800 px and compressed under 150 KB before upload."
           >
-            <div className="flex aspect-4/3 items-center justify-center overflow-hidden rounded-lg border border-dashed border-stone-300 bg-stone-50">
-              {f.image_url ? (
+            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-dashed border-stone-300 bg-stone-50">
+              {pendingPhoto?.previewUrl || f.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={f.image_url}
-                  alt=""
+                  src={pendingPhoto?.previewUrl || f.image_url}
+                  alt={f.name || "Product photo preview"}
                   className="size-full object-contain p-2"
                 />
               ) : (
@@ -588,10 +636,15 @@ export default function ProductEditor({ productId }: { productId?: number }) {
                 </div>
               )}
             </div>
+            {pendingPhoto && (
+              <p className="mt-2 text-xs font-medium text-brand-700">
+                Compressed ({pendingPhoto.sizeKb} KB). Save changes to upload.
+              </p>
+            )}
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
               className="hidden"
               onChange={onPick}
             />
@@ -600,21 +653,25 @@ export default function ProductEditor({ productId }: { productId?: number }) {
                 type="button"
                 className={btn.secondary}
                 onClick={() => fileRef.current?.click()}
-                disabled={uploading}
+                disabled={preparingPhoto || saving}
               >
                 <Icon name="upload" className="size-4" />{" "}
-                {uploading
-                  ? "Uploading…"
-                  : f.image_url
+                {preparingPhoto
+                  ? "Compressing…"
+                  : pendingPhoto || f.image_url
                     ? "Replace photo"
                     : "Upload photo"}
               </button>
-              {f.image_url && (
+              {(pendingPhoto || f.image_url) && (
                 <button
                   type="button"
                   className={btn.small}
-                  onClick={() => set("image_url", "")}
-                  disabled={uploading}
+                  onClick={() => {
+                    clearPendingPhoto();
+                    set("image_url", "");
+                    setPhotoError(null);
+                  }}
+                  disabled={preparingPhoto || saving}
                 >
                   Remove
                 </button>
@@ -638,7 +695,10 @@ export default function ProductEditor({ productId }: { productId?: number }) {
                   className={field}
                   placeholder="https://…"
                   value={f.image_url}
-                  onChange={(e) => set("image_url", e.target.value)}
+                  onChange={(e) => {
+                    clearPendingPhoto();
+                    set("image_url", e.target.value);
+                  }}
                 />
               </div>
             )}
@@ -662,7 +722,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
                 type="button"
                 className={`${btn.primary} flex-1`}
                 onClick={save}
-                disabled={saving || uploading}
+                disabled={saving || preparingPhoto}
               >
                 {saving ? "Saving…" : isNew ? "Add product" : "Save changes"}
               </button>
