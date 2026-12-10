@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" role="img" aria-label="Wheezal">
+  <rect x="8" y="16" width="32" height="32" rx="8" fill="#9f1239" />
+  <path d="M14 25l4 14 4-9 4 9 4-14" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="48" y="39" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="21" font-weight="800" letter-spacing="0.6" fill="#881337">WHEEZAL</text>
+</svg>

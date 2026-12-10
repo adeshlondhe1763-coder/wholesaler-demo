@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" role="img" aria-label="Adven">
+  <rect x="8" y="14" width="36" height="36" rx="10" fill="#0f766e" />
+  <path d="M26 22l9 20h-4.4l-1.8-4.3h-5.6L21.4 42H17l9-20zm0 7.6l-1.8 4.6h3.6L26 29.6z" fill="#ffffff" />
+  <text x="54" y="40" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="24" font-weight="800" letter-spacing="1.5" fill="#134e4a">ADVEN</text>
+</svg>

@@ -4,6 +4,7 @@ import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import { isSaleActive } from "../lib/pricing";
 import ProductCard, { type ProductCardData } from "../components/ProductCard";
+import BrandLogo from "../components/BrandLogo";
 import HeroCarousel from "../components/HeroCarousel";
 import ScrollRow from "../components/ScrollRow";
 import SectionHeading from "../components/SectionHeading";
@@ -234,15 +235,11 @@ export default async function HomePage() {
               <li key={b} className="shrink-0 snap-start">
                 <Link
                   href={`/products?brand=${encodeURIComponent(b)}`}
-                  className="group flex w-40 flex-col items-center gap-2 rounded-2xl border border-stone-200 bg-white p-4 text-center transition hover:-translate-y-1 hover:border-brand-600 hover:shadow-lg"
+                  aria-label={`${b} — View medicines`}
+                  className="group flex w-44 flex-col items-center gap-2.5 rounded-2xl border border-stone-200 bg-white p-4 text-center transition hover:-translate-y-1 hover:border-brand-600 hover:shadow-lg"
                 >
-                  <span className="flex size-12 items-center justify-center rounded-full bg-linear-to-br from-brand-700 to-accent-700 font-display text-lg font-semibold text-white transition group-hover:scale-110">
-                    {b.slice(0, 2).toUpperCase()}
-                  </span>
-                  <span className="text-sm font-semibold text-stone-900">
-                    {b}
-                  </span>
-                  <span className="text-xs text-brand-700">
+                  <BrandLogo brand={b} />
+                  <span className="text-xs font-medium text-brand-700">
                     <T en="View medicines" mr="औषधे पाहा" />
                   </span>
                 </Link>
