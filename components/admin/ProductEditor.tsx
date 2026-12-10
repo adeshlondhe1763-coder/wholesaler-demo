@@ -10,6 +10,7 @@ import {
   validateImageFile,
   type CompressedImage,
 } from "../../lib/productImage";
+import { refreshCatalogFacets } from "../../lib/revalidate";
 import { supabase } from "../../lib/supabase";
 import Confirm from "./Confirm";
 import { Alert, Card, Field, Icon, PageHeader, Toggle, btn, field } from "./ui";
@@ -337,6 +338,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
         return;
       }
       clearPendingPhoto();
+      await refreshCatalogFacets().catch(() => {});
       setSaving(false);
       router.push("/admin/products");
       return;
@@ -374,6 +376,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
     }
 
     clearPendingPhoto();
+    await refreshCatalogFacets().catch(() => {});
     setOrigImageUrl(finalImageUrl);
     set("image_url", finalImageUrl ?? "");
     setOrig({ sale_price: salePrice, sale_ends_at: saleEnd });
@@ -393,6 +396,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       setError(err.message);
       return;
     }
+    await refreshCatalogFacets().catch(() => {});
     router.push("/admin/products");
   }
 

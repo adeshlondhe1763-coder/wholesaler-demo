@@ -1,24 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { useState } from "react";
 import { ChatIcon } from "./Icons";
 import T from "./T";
 
-export default function ContactForm() {
-  const [whatsapp, setWhatsapp] = useState<string | null>(null);
+export default function ContactForm({
+  whatsappNumber,
+}: {
+  whatsappNumber: string | null;
+}) {
+  const whatsapp = whatsappNumber;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    supabase
-      .from("settings")
-      .select("whatsapp_number")
-      .eq("id", 1)
-      .single()
-      .then(({ data }) => setWhatsapp(data?.whatsapp_number ?? null));
-  }, []);
 
   const digits = phone.replace(/\D/g, "");
   const valid =

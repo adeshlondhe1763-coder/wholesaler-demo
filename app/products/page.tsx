@@ -2,6 +2,12 @@ import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { supabase } from "../../lib/supabase";
+import {
+  getCachedBrands,
+  getCachedCategories,
+  getCachedSettings,
+} from "../../lib/catalogCache";
+import { PRODUCT_CARD_COLS } from "../../lib/productColumns";
 import ProductCard, {
   type ProductCardData,
 } from "../../components/ProductCard";
@@ -131,10 +137,14 @@ export default async function ProductsPage({
       : 1;
   const start = (requestedPage - 1) * pageSize;
   const nowIso = new Date().toISOString();
+  const hasFilters = Boolean(q || brand || category || view);
 
   const safeQ = q.replace(/[,()%*\\"]/g, " ").trim();
 
-  let productsQuery = supabase.from("products").select("*", { count: "exact" });
+  let productsQuery = supabase
+    .from("products")
+    .select(PRODUCT_CARD_COLS, { count: "exact" })
+    .is("deleted_at", null);
   productsQuery =
     view === "new"
       ? productsQuery.order("created_at", { ascending: false })
@@ -152,47 +162,43 @@ export default async function ProductsPage({
   if (brand) productsQuery = productsQuery.eq("brand", brand);
   if (category) productsQuery = productsQuery.eq("category", category);
 
+  const emptyPoster = Promise.resolve({ data: null, error: null });
+
   const [
     { data: products, error: productsError, count },
-    { data: brands, error: brandsError },
-    { data: categories, error: categoriesError },
-    { data: settings, error: settingsError },
+    brands,
+    categories,
+    settings,
     { data: newestRows, error: newestError },
     { data: saleRows, error: saleError },
   ] = await Promise.all([
     productsQuery.range(start, start + pageSize - 1),
-    supabase.from("product_brands").select("brand").order("brand"),
-    supabase.from("product_categories").select("category").order("category"),
-    supabase
-      .from("settings")
-      .select("show_prices, sale_banner, sale_banner_on, whatsapp_number")
-      .eq("id", 1)
-      .single(),
-    supabase
-      .from("products")
-      .select(posterCols)
-      .eq("in_stock", true)
-      .order("created_at", { ascending: false })
-      .limit(3),
-    supabase
-      .from("products")
-      .select(posterCols)
-      .eq("in_stock", true)
-      .not("sale_price", "is", null)
-      .gt("sale_ends_at", nowIso)
-      .limit(40),
+    getCachedBrands(),
+    getCachedCategories(),
+    getCachedSettings(),
+    hasFilters
+      ? emptyPoster
+      : supabase
+          .from("products")
+          .select(posterCols)
+          .is("deleted_at", null)
+          .eq("in_stock", true)
+          .order("created_at", { ascending: false })
+          .limit(3),
+    hasFilters
+      ? emptyPoster
+      : supabase
+          .from("products")
+          .select(posterCols)
+          .is("deleted_at", null)
+          .eq("in_stock", true)
+          .not("sale_price", "is", null)
+          .gt("sale_ends_at", nowIso)
+          .limit(40),
   ]);
 
   if (productsError)
     throw new Error(`Unable to load products: ${productsError.message}`);
-  if (brandsError)
-    throw new Error(`Unable to load product brands: ${brandsError.message}`);
-  if (categoriesError)
-    throw new Error(
-      `Unable to load product categories: ${categoriesError.message}`,
-    );
-  if (settingsError)
-    throw new Error(`Unable to load settings: ${settingsError.message}`);
 
   // The poster is a nice extra: if its data fails to load, the page still works
   const newest = newestError ? [] : ((newestRows ?? []) as PosterItem[]);
@@ -208,7 +214,6 @@ export default async function ProductsPage({
   const total = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const filters: Filters = { q, brand, category, view };
-  const hasFilters = Boolean(q || brand || category || view);
   const wa =
     (settings.whatsapp_number as string | null)?.replace(/\D/g, "") ?? "";
   const info = category ? categoryInfo[category] : undefined;
@@ -257,12 +262,12 @@ export default async function ProductsPage({
           </Chip>
           {categories.map((c) => (
             <Chip
-              key={c.category}
-              href={buildHref({ ...filters, category: c.category })}
-              active={category === c.category}
-              dot={categoryInfo[c.category]?.dot}
+              key={c}
+              href={buildHref({ ...filters, category: c })}
+              active={category === c}
+              dot={categoryInfo[c]?.dot}
             >
-              <CategoryLabel name={c.category} />
+              <CategoryLabel name={c} />
             </Chip>
           ))}
         </div>
@@ -299,7 +304,7 @@ export default async function ProductsPage({
           brand={brand}
           category={category}
           view={view}
-          brands={brands.map((b) => b.brand as string)}
+          brands={brands}
         />
 
         <div className="mt-4 flex items-center justify-between text-sm text-stone-600">

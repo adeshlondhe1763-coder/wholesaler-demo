@@ -5,6 +5,8 @@ import { connection } from "next/server";
 import ProductDetailClient, {
   type ProductDetailItem,
 } from "../../../components/ProductDetailClient";
+import { getCachedSettings } from "../../../lib/catalogCache";
+import { PRODUCT_DETAIL_COLS } from "../../../lib/productColumns";
 import { shop } from "../../../lib/shop";
 import { supabase } from "../../../lib/supabase";
 
@@ -21,7 +23,7 @@ const getProduct = cache(async (rawId: string) => {
   if (id === null) return null;
   const { data, error } = await supabase
     .from("products")
-    .select("*")
+    .select(PRODUCT_DETAIL_COLS)
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
@@ -73,26 +75,18 @@ export default async function ProductDetailPage({
   const product = await getProduct(id);
   if (!product) notFound();
 
-  const [settingsRes, siblingsRes] = await Promise.all([
-    supabase
-      .from("settings")
-      .select("show_prices, sale_banner, sale_banner_on, whatsapp_number")
-      .eq("id", 1)
-      .single(),
+  const [settings, siblingsRes] = await Promise.all([
+    getCachedSettings(),
     product.brand
       ? supabase
           .from("products")
-          .select("*")
+          .select(PRODUCT_DETAIL_COLS)
           .eq("name", product.name)
           .eq("brand", product.brand)
           .is("deleted_at", null)
           .order("id", { ascending: true })
       : Promise.resolve({ data: null, error: null }),
   ]);
-
-  if (settingsRes.error) {
-    throw new Error(`Unable to load settings: ${settingsRes.error.message}`);
-  }
 
   const siblingRows =
     !siblingsRes.error && siblingsRes.data && siblingsRes.data.length > 1
@@ -108,10 +102,10 @@ export default async function ProductDetailPage({
       key={product.id}
       initialId={product.id}
       variants={variants}
-      showPrices={settingsRes.data.show_prices as boolean}
-      whatsappNumber={settingsRes.data.whatsapp_number as string | null}
-      saleBanner={settingsRes.data.sale_banner as string | null}
-      saleBannerOn={Boolean(settingsRes.data.sale_banner_on)}
+      showPrices={settings.show_prices}
+      whatsappNumber={settings.whatsapp_number}
+      saleBanner={settings.sale_banner}
+      saleBannerOn={settings.sale_banner_on}
       nowMs={nowMs}
     />
   );

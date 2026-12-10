@@ -1,23 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
 import { ChatIcon } from "./Icons";
 import T from "./T";
 import { pick, useLang } from "./useLang";
 
-export default function WhatsAppFloat() {
+export default function WhatsAppFloat({ number }: { number: string | null }) {
   const lang = useLang();
-  const [number, setNumber] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase
-      .from("settings")
-      .select("whatsapp_number")
-      .eq("id", 1)
-      .single()
-      .then(({ data }) => setNumber(data?.whatsapp_number ?? null));
-  }, []);
 
   if (!number) return null;
 

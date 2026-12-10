@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { refreshSettingsCache } from "../../../lib/revalidate";
 import { supabase } from "../../../lib/supabase";
 import {
   Alert,
@@ -67,6 +68,7 @@ export default function SettingsAdmin() {
     setSaving(false);
     if (err) setError(err.message);
     else {
+      await refreshSettingsCache().catch(() => {});
       setWhatsapp(digits);
       setSaved(true);
     }

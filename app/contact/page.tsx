@@ -2,12 +2,15 @@ import Link from "next/link";
 import ContactCards from "../../components/ContactCards";
 import ContactForm from "../../components/ContactForm";
 import T from "../../components/T";
+import { getCachedSettings } from "../../lib/catalogCache";
 import { shop } from "../../lib/shop";
 import { shopMr } from "../../lib/shopMr";
 
 export const metadata = { title: "Contact us" };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const settings = await getCachedSettings().catch(() => null);
+  const wa = settings?.whatsapp_number ?? null;
   const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(shop.mapQuery)}&output=embed`;
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.mapQuery)}`;
 
@@ -35,7 +38,7 @@ export default function ContactPage() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
-        <ContactCards />
+        <ContactCards whatsappNumber={wa} />
         <section className="rounded-2xl border border-stone-200 bg-white p-7 sm:p-8">
           <h2 className="font-display text-2xl font-semibold text-stone-900">
             <T en="Send us a message" mr="आम्हाला संदेश पाठवा" />
@@ -47,7 +50,7 @@ export default function ContactPage() {
             />
           </p>
           <div className="mt-6">
-            <ContactForm />
+            <ContactForm whatsappNumber={wa} />
           </div>
         </section>
       </div>

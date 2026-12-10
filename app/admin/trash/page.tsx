@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { refreshCatalogFacets } from "../../../lib/revalidate";
 import { supabase } from "../../../lib/supabase";
 import Confirm from "../../../components/admin/Confirm";
 import {
@@ -62,7 +63,10 @@ export default function TrashAdmin() {
       .update({ deleted_at: null })
       .eq("id", r.id);
     if (err) setError(err.message);
-    else load();
+    else {
+      await refreshCatalogFacets().catch(() => {});
+      load();
+    }
   }
 
   async function removeForever() {
@@ -75,7 +79,10 @@ export default function TrashAdmin() {
     setBusy(false);
     setTarget(null);
     if (err) setError(err.message);
-    else load();
+    else {
+      await refreshCatalogFacets().catch(() => {});
+      load();
+    }
   }
 
   const pages = Math.max(1, Math.ceil(total / PAGE));

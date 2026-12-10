@@ -10,7 +10,7 @@ import {
 import { CartProvider } from "../components/CartProvider";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import WhatsAppFloat from "../components/WhatsAppFloat";
+import WhatsAppFloatServer from "../components/WhatsAppFloatServer";
 import IntroSplash from "../components/IntroSplash";
 import NavProgress from "../components/NavProgress";
 import HideOnAdmin from "../components/HideOnAdmin";
@@ -127,7 +127,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}>
             <HideOnAdmin>
               <Footer />
-              <WhatsAppFloat />
+              <WhatsAppFloatServer />
             </HideOnAdmin>
           </Suspense>
         </CartProvider>

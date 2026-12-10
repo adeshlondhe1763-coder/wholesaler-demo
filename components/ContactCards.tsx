@@ -1,7 +1,4 @@
-"use client";
-
-import { useEffect, useState, type ReactNode } from "react";
-import { supabase } from "../lib/supabase";
+import type { ReactNode } from "react";
 import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import { ChatIcon, ClockIcon, PhoneIcon, PinIcon } from "./Icons";
@@ -31,18 +28,12 @@ function Row({
   );
 }
 
-export default function ContactCards() {
-  const [wa, setWa] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase
-      .from("settings")
-      .select("whatsapp_number")
-      .eq("id", 1)
-      .single()
-      .then(({ data }) => setWa(data?.whatsapp_number ?? null));
-  }, []);
-
+export default function ContactCards({
+  whatsappNumber,
+}: {
+  whatsappNumber: string | null;
+}) {
+  const wa = whatsappNumber;
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.mapQuery)}`;
 
   return (

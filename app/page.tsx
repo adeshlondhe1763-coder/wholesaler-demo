@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { supabase } from "../lib/supabase";
+import { getCachedBrands, getCachedSettings } from "../lib/catalogCache";
+import { PRODUCT_CARD_COLS } from "../lib/productColumns";
 import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import { isSaleActive } from "../lib/pricing";
@@ -20,50 +23,41 @@ import {
 
 export const instant = false;
 
-const cols =
-  "id, name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, image_url, stock_qty, stock_updated_at";
-
 // Shows five/six cards across on wide screens, two on small phones
 const rowItem =
   "w-[calc((100%-0.75rem)/2)] shrink-0 snap-start md:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] xl:w-[calc((100%-4rem)/5)] 2xl:w-[calc((100%-5rem)/6)]";
 
 export default async function HomePage() {
-  const [saleRes, newRes, brandRes, settingsRes] = await Promise.all([
+  await connection();
+  const nowIso = new Date().toISOString();
+  const [saleRes, newRes, brandListAll, settings] = await Promise.all([
     supabase
       .from("products")
-      .select(cols)
+      .select(PRODUCT_CARD_COLS)
+      .is("deleted_at", null)
       .not("sale_price", "is", null)
+      .gt("sale_ends_at", nowIso)
       .eq("in_stock", true)
       .order("sale_ends_at", { ascending: true })
       .limit(40),
     supabase
       .from("products")
-      .select(cols)
+      .select(PRODUCT_CARD_COLS)
+      .is("deleted_at", null)
       .eq("in_stock", true)
       .order("created_at", { ascending: false })
       .limit(12),
-    supabase.from("product_brands").select("brand").order("brand"),
-    supabase
-      .from("settings")
-      .select("show_prices, sale_banner, sale_banner_on")
-      .eq("id", 1)
-      .single(),
+    getCachedBrands(),
+    getCachedSettings(),
   ]);
 
   if (saleRes.error)
     throw new Error(`Unable to load sale products: ${saleRes.error.message}`);
   if (newRes.error)
     throw new Error(`Unable to load new products: ${newRes.error.message}`);
-  if (brandRes.error)
-    throw new Error(`Unable to load brands: ${brandRes.error.message}`);
-  if (settingsRes.error)
-    throw new Error(`Unable to load settings: ${settingsRes.error.message}`);
 
-  const settings = settingsRes.data;
-  const showPrices = settings.show_prices as boolean;
-  const brands = (brandRes.data ?? [])
-    .map((r) => r.brand as string)
-    .slice(0, 12);
+  const showPrices = settings.show_prices;
+  const brands = brandListAll.slice(0, 12);
   const newProducts = (newRes.data ?? []) as ProductCardData[];
   const saleProducts = ((saleRes.data ?? []) as ProductCardData[])
     .filter((p) => isSaleActive(p.sale_price, p.sale_ends_at))

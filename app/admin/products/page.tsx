@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { refreshCatalogFacets } from "../../../lib/revalidate";
 import { supabase } from "../../../lib/supabase";
 import { LOW_STOCK_AT, rupees } from "../../../lib/pricing";
 import Confirm from "../../../components/admin/Confirm";
@@ -216,6 +217,7 @@ export default function ProductsAdmin() {
     if (err) {
       setError(err.message);
     } else {
+      await refreshCatalogFacets().catch(() => {});
       setRows((rs) => rs.filter((r) => r.id !== binRow.id));
       setTotal((t) => Math.max(0, t - 1));
     }
