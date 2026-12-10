@@ -20,10 +20,18 @@ export default function IntroSplash() {
   const [gone, setGone] = useState(false);
 
   useEffect(() => {
+    try {
+      if (sessionStorage.getItem("intro-seen")) {
+        queueMicrotask(() => setGone(true));
+        return;
+      }
+    } catch {
+      // Ignore unavailable storage.
+    }
     const t = setTimeout(() => {
       markSeen();
       setGone(true);
-    }, 3000);
+    }, 1650);
     return () => clearTimeout(t);
   }, []);
 
