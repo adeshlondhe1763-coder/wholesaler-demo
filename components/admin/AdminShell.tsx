@@ -106,6 +106,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       title: "Catalogue",
       items: [
         { href: "/admin/products", label: "Products", icon: "box" },
+        { href: "/admin/medicine-info", label: "Medicine info", icon: "book" },
         { href: "/admin/offers", label: "Offers", icon: "tag" },
         { href: "/admin/trash", label: "Recycle bin", icon: "trash" },
       ],

@@ -89,6 +89,12 @@ const paths = {
       <path d="M21 16l-5-5-9 9" />
     </>
   ),
+  book: (
+    <>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5z" />
+      <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof paths;
