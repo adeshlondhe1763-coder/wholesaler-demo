@@ -1,9 +1,8 @@
-// Marathi versions of the shop details. The doctor should check every line.
+// Marathi versions of the shop details.
 export const shopMr = {
-  name: "सुमन होमिओ फार्मसी आणि क्लिनिक",
+  name: "सुमन होमिओ फार्मसी",
   shortName: "सुमन होमिओ",
   tagline: "डॉक्टर, मेडिकल दुकानदार आणि कुटुंबांसाठी होमिओपॅथिक औषधे.",
-  doctor: "डॉ. अजित नाले, बी.एच.एम.एस.",
   address: "वेणेगाव, सोलापूर, महाराष्ट्र",
   licence: "औषध परवाना क्र. MH-SOL-599563",
   hours: [

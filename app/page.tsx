@@ -3,14 +3,11 @@ import { supabase } from "../lib/supabase";
 import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import { isSaleActive } from "../lib/pricing";
-import { careAreas } from "../lib/care";
 import ProductCard, { type ProductCardData } from "../components/ProductCard";
 import HeroCarousel from "../components/HeroCarousel";
 import ScrollRow from "../components/ScrollRow";
 import SectionHeading from "../components/SectionHeading";
-import Reveal from "../components/Reveal";
 import Countdown from "../components/Countdown";
-import CareCard from "../components/CareCard";
 import ContactCta from "../components/ContactCta";
 import T from "../components/T";
 import {
@@ -121,11 +118,20 @@ export default async function HomePage() {
     {
       icon: <ShieldIcon />,
       tint: "bg-rose-100 text-rose-700",
-      title: <T en="Clinic on site" mr="क्लिनिक इथेच" />,
-      text: (
+      title: shop.licence.trim() ? (
+        <T en="Licensed pharmacy" mr="परवानाधारक फार्मसी" />
+      ) : (
         <T
-          en="Consult our doctor at the same address."
-          mr="त्याच पत्त्यावर आमच्या डॉक्टरांचा सल्ला घ्या."
+          en="Supply to doctors and retailers"
+          mr="डॉक्टर आणि मेडिकल दुकानदारांना पुरवठा"
+        />
+      ),
+      text: shop.licence.trim() ? (
+        <T en={shop.licence} mr={shopMr.licence} />
+      ) : (
+        <T
+          en="Reliable wholesale homeopathic supplies."
+          mr="विश्वासार्ह घाऊक होमिओपॅथिक औषध पुरवठा."
         />
       ),
     },
@@ -267,26 +273,6 @@ export default async function HomePage() {
               </li>
             ))}
           </ScrollRow>
-        </div>
-      </section>
-
-      <section>
-        <SectionHeading
-          eyebrow={<T en="Consultation" mr="सल्ला" />}
-          title={<T en="Areas of care" mr="आरोग्य सेवा क्षेत्रे" />}
-          subtitle={
-            <T
-              en="Tap an area to see how we approach it."
-              mr="आम्ही कशी काळजी घेतो हे पाहण्यासाठी क्षेत्रावर दाबा."
-            />
-          }
-        />
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {careAreas.map((c, i) => (
-            <Reveal key={c.slug} delay={i * 70} className="h-full">
-              <CareCard area={c} index={i} />
-            </Reveal>
-          ))}
         </div>
       </section>
 

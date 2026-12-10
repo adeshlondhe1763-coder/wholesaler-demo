@@ -157,7 +157,7 @@ export default function HeroCarousel({
               <T en="Browse medicines" mr="औषधे पाहा" />
             </Primary>
             <Ghost href="/contact">
-              <T en="Visit our clinic" mr="क्लिनिकला भेट द्या" />
+              <T en="Contact us" mr="संपर्क करा" />
             </Ghost>
           </div>
         </>
@@ -197,56 +197,60 @@ export default function HeroCarousel({
         ]
       : []),
     {
-      key: "clinic",
-      label: "Our clinic",
+      key: "wholesale",
+      label: "Wholesale supply",
       bg: "bg-linear-to-br from-stone-900 via-stone-800 to-brand-900",
       body: (
         <>
           <Eyebrow>
-            <T en="Clinic and pharmacy" mr="क्लिनिक आणि मेडिकल" />
+            <T en="Wholesale supply" mr="घाऊक पुरवठा" />
           </Eyebrow>
           <Headline>
             <T
-              en="See the doctor. Collect your medicines."
-              mr="डॉक्टरांना भेटा. औषधे इथेच घ्या."
+              en="Wholesale for doctors and retailers"
+              mr="डॉक्टर आणि मेडिकल दुकानदारांसाठी घाऊक पुरवठा"
             />
           </Headline>
           <Gold />
           <p className="mt-3 max-w-md text-sm text-stone-200 sm:text-base">
-            <T en={shop.doctor} mr={shopMr.doctor} />
+            <T
+              en="Trusted homeopathic brands in regular stock with quick WhatsApp ordering."
+              mr="नावाजलेल्या होमिओपॅथिक कंपन्यांचा नियमित साठा आणि WhatsApp वर झटपट ऑर्डर."
+            />
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Primary href="/contact">
-              <T en="Get directions" mr="रस्ता पाहा" />
+            <Primary href="/products">
+              <T en="Browse medicines" mr="औषधे पाहा" />
             </Primary>
-            <Ghost href="/reviews">
-              <T en="Read reviews" mr="अभिप्राय वाचा" />
+            <Ghost href="/contact">
+              <T en="Contact us" mr="संपर्क करा" />
             </Ghost>
           </div>
         </>
       ),
-      art: (
-        <div className="glass-card mx-auto w-full max-w-xs rounded-2xl p-5 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-gold-400">
-            <T en="Clinic hours" mr="क्लिनिकच्या वेळा" />
-          </p>
-          <ul className="mt-3 space-y-2 text-sm">
-            {shop.hours.map(([day, time], i) => (
-              <li
-                key={day}
-                className="flex justify-between gap-4 border-b border-white/10 pb-2 last:border-0 last:pb-0"
-              >
-                <span className="text-stone-200">
-                  <T en={day} mr={shopMr.hours[i]?.[0]} />
-                </span>
-                <span className="font-semibold">
-                  <T en={time} mr={shopMr.hours[i]?.[1]} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ),
+      art:
+        shop.hours.length > 0 ? (
+          <div className="glass-card mx-auto w-full max-w-xs rounded-2xl p-5 text-white">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-gold-400">
+              <T en="Shop hours" mr="दुकानाच्या वेळा" />
+            </p>
+            <ul className="mt-3 space-y-2 text-sm">
+              {shop.hours.map(([day, time], i) => (
+                <li
+                  key={day}
+                  className="flex justify-between gap-4 border-b border-white/10 pb-2 last:border-0 last:pb-0"
+                >
+                  <span className="text-stone-200">
+                    <T en={day} mr={shopMr.hours[i]?.[0]} />
+                  </span>
+                  <span className="font-semibold">
+                    <T en={time} mr={shopMr.hours[i]?.[1]} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : undefined,
     },
     {
       key: "order",

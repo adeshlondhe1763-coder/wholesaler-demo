@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
-import { careAreas } from "../lib/care";
-import { careMr } from "../lib/careMr";
 import T from "./T";
 import { ClockIcon, LeafIcon, PhoneIcon, PinIcon, ShieldIcon } from "./Icons";
 
@@ -27,7 +25,7 @@ export default function Footer() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:26px_26px]" />
 
       <div className="relative mx-auto max-w-360 px-4 pt-14 sm:px-6">
-        <div className="grid gap-10 pb-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1fr_1.2fr]">
+        <div className="grid gap-10 pb-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.9fr_1.2fr]">
           <div>
             <div className="flex items-center gap-3">
               <span className="flex size-11 items-center justify-center rounded-full bg-white/10 text-gold-400">
@@ -55,24 +53,6 @@ export default function Footer() {
                 <li key={l.href}>
                   <Link href={l.href} className={`inline-block ${link}`}>
                     <T en={l.en} mr={l.mr} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <p className={heading}>
-              <T en="Areas of care" mr="आरोग्य सेवा क्षेत्रे" />
-            </p>
-            <ul className="mt-4 space-y-2.5">
-              {careAreas.map((c) => (
-                <li key={c.slug}>
-                  <Link
-                    href={`/care/${c.slug}`}
-                    className={`inline-block ${link}`}
-                  >
-                    <T en={c.title} mr={careMr[c.slug]?.title} />
                   </Link>
                 </li>
               ))}
@@ -123,8 +103,8 @@ export default function Footer() {
         <div className="mx-auto flex max-w-360 flex-col items-center justify-between gap-3 px-4 py-5 pb-20 text-center text-xs text-emerald-100/70 sm:flex-row sm:px-6 sm:pb-5 sm:text-left">
           <p className="max-w-3xl">
             <T
-              en="Information on this website is for general awareness and is not a substitute for medical advice. Please consult a registered practitioner before using any medicine."
-              mr="या वेबसाईटवरील माहिती फक्त सर्वसाधारण जागरूकतेसाठी आहे; ती वैद्यकीय सल्ल्याला पर्याय नाही. कोणतेही औषध घेण्यापूर्वी कृपया नोंदणीकृत डॉक्टरांचा सल्ला घ्या."
+              en="Information on this website is for general awareness and is not a substitute for professional medical advice. Always read product labels and instructions carefully before use."
+              mr="या वेबसाईटवरील माहिती फक्त सर्वसाधारण जागरूकतेसाठी आहे; ती व्यावसायिक वैद्यकीय सल्ल्याला पर्याय नाही. कोणतेही औषध वापरण्यापूर्वी लेबल व सूचना काळजीपूर्वक वाचा."
             />
           </p>
           <a

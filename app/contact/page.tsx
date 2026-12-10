@@ -28,8 +28,8 @@ export default function ContactPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-stone-600">
           <T
-            en="Questions about medicines, availability or the clinic? Send us a message or visit us."
-            mr="औषधे, उपलब्धता किंवा क्लिनिकबद्दल प्रश्न आहेत का? आम्हाला संदेश पाठवा किंवा भेट द्या."
+            en="Questions about medicines, wholesale orders or availability? Send us a message or visit us."
+            mr="औषधे, घाऊक ऑर्डर किंवा उपलब्धतेबद्दल प्रश्न आहेत का? आम्हाला संदेश पाठवा किंवा भेट द्या."
           />
         </p>
       </header>

@@ -111,7 +111,7 @@ function buildMessage(
   });
 
   return [
-    "New order enquiry",
+    "New order enquiry — Suman Homeo Pharmacy",
     `Name: ${name.trim()}`,
     `Phone: ${phone.trim()}`,
     "",
