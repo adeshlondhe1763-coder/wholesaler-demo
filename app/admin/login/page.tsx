@@ -68,7 +68,7 @@ export default function AdminLogin() {
             {[
               "Update products, prices and stock",
               "Run offers and discounts",
-              "Approve customer reviews",
+              "Manage WhatsApp ordering and prices",
             ].map((t) => (
               <li key={t} className="flex items-center gap-3">
                 <span className="flex size-6 items-center justify-center rounded-full bg-white/15 text-gold-400">

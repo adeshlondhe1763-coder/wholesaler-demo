@@ -22,6 +22,5 @@ export const shop = {
   heroImage: "/hero.jpg", // e.g. "/shop.jpg" after you copy a photo into the public folder
   logo: "", // e.g. "/logo.png", used in a later step
   mapQuery: "Suman Homeo Pharmacy Venegaon Solapur",
-  googleReviewsUrl: "", // paste his Google review link when he has one
   brands: ["SBL", "Bakson", "Wheezal", "NewLife", "Adven"], // confirm spelling with him
 };

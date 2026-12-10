@@ -22,24 +22,14 @@ type Offer = {
   ends_at: string;
   product_count: number;
 };
-type Pending = {
-  id: number;
-  author: string;
-  rating: number;
-  body: string;
-  reviewer_type: string | null;
-};
 type Data = {
   products: number;
   out: number;
   low: number;
   offers: number;
   bin: number;
-  pending: number;
-  feedback: number;
   lowRows: LowRow[];
   offerRows: Offer[];
-  pendingRows: Pending[];
 };
 
 function endsIn(iso: string) {
@@ -81,12 +71,6 @@ export default function Dashboard() {
           .select("id", head)
           .not("deleted_at", "is", null),
         supabase
-          .from("reviews")
-          .select("id", head)
-          .eq("is_published", false)
-          .gte("rating", 4),
-        supabase.from("reviews").select("id", head).lte("rating", 3),
-        supabase
           .from("products")
           .select("id, name, brand, stock_qty")
           .is("deleted_at", null)
@@ -101,13 +85,6 @@ export default function Dashboard() {
           .gt("ends_at", now)
           .order("ends_at", { ascending: true })
           .limit(5),
-        supabase
-          .from("reviews")
-          .select("id, author, rating, body, reviewer_type")
-          .eq("is_published", false)
-          .gte("rating", 4)
-          .order("created_at", { ascending: false })
-          .limit(4),
       ]);
       if (cancelled) return;
       const failed = res.find((r) => r.error);
@@ -121,11 +98,8 @@ export default function Dashboard() {
         low: res[2].count ?? 0,
         offers: res[3].count ?? 0,
         bin: res[4].count ?? 0,
-        pending: res[5].count ?? 0,
-        feedback: res[6].count ?? 0,
-        lowRows: (res[7].data ?? []) as LowRow[],
-        offerRows: (res[8].data ?? []) as Offer[],
-        pendingRows: (res[9].data ?? []) as Pending[],
+        lowRows: (res[5].data ?? []) as LowRow[],
+        offerRows: (res[6].data ?? []) as Offer[],
       });
     })();
     return () => {
@@ -162,7 +136,7 @@ export default function Dashboard() {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Stat
           label="Products"
           value={data?.products ?? null}
@@ -184,14 +158,6 @@ export default function Dashboard() {
           icon="tag"
           tone="red"
           href="/admin/offers"
-        />
-        <Stat
-          label="Reviews to approve"
-          value={data?.pending ?? null}
-          hint={data ? `${data.feedback} private feedback` : undefined}
-          icon="star"
-          tone="blue"
-          href="/admin/reviews"
         />
       </div>
 
@@ -271,46 +237,6 @@ export default function Dashboard() {
                     </p>
                   </div>
                   <Badge tone="red">{o.percent}% off</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card
-          title="Reviews waiting for approval"
-          description="Only reviews rated 4 and 5 stars can be published"
-          actions={
-            <Link href="/admin/reviews" className={btn.small}>
-              Open
-            </Link>
-          }
-          flush
-          className="lg:col-span-2"
-        >
-          {!data ? (
-            <div className="h-24 animate-pulse bg-stone-100" />
-          ) : data.pendingRows.length === 0 ? (
-            <Empty
-              title="No reviews are waiting"
-              text="New reviews from customers will appear here."
-            />
-          ) : (
-            <ul className="divide-y divide-stone-100">
-              {data.pendingRows.map((r) => (
-                <li key={r.id} className="flex items-start gap-4 px-5 py-3">
-                  <span className="mt-0.5 text-sm font-semibold text-amber-600">
-                    {"★".repeat(r.rating)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-1 text-sm text-stone-800">
-                      {r.body}
-                    </p>
-                    <p className="mt-0.5 text-xs text-stone-500">
-                      {r.author}
-                      {r.reviewer_type ? ` · ${r.reviewer_type}` : ""}
-                    </p>
-                  </div>
                 </li>
               ))}
             </ul>

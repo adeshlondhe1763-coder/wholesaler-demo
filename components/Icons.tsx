@@ -81,21 +81,6 @@ export function PinIcon({ className = "h-6 w-6" }: P) {
   );
 }
 
-export function StarIcon({
-  className = "h-6 w-6",
-  filled = false,
-}: P & { filled?: boolean }) {
-  return (
-    <svg
-      {...base}
-      fill={filled ? "currentColor" : "none"}
-      className={className}
-    >
-      <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z" />
-    </svg>
-  );
-}
-
 export function ClockIcon({ className = "h-6 w-6" }: P) {
   return (
     <svg {...base} className={className}>

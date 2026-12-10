@@ -13,7 +13,6 @@ import { shopMr } from "../lib/shopMr";
 const nav = [
   { href: "/", en: "Home", mr: "मुख्यपृष्ठ" },
   { href: "/products", en: "All medicines", mr: "सर्व औषधे" },
-  { href: "/reviews", en: "Reviews", mr: "अभिप्राय" },
   { href: "/contact", en: "Contact", mr: "संपर्क" },
 ];
 
@@ -40,12 +39,6 @@ export default function Header() {
             <a href={`tel:${shop.phoneTel}`} className="link-u">
               <T en="Call" mr="फोन करा" /> {shop.phoneDisplay}
             </a>
-            <span aria-hidden="true" className="text-stone-500">
-              |
-            </span>
-            <Link href="/reviews" className="link-u">
-              <T en="Reviews" mr="अभिप्राय" />
-            </Link>
             <span aria-hidden="true" className="text-stone-500">
               |
             </span>

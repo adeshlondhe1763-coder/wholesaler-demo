@@ -21,7 +21,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const isLogin = pathname === "/admin/login";
   const [state, setState] = useState<"checking" | "ok" | "denied">("checking");
   const [email, setEmail] = useState("");
-  const [pending, setPending] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
 
   // Check the session and that this user is an admin
@@ -50,23 +49,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       sub.subscription.unsubscribe();
     };
   }, [isLogin, router]);
-
-  // Pending reviews badge, refreshed on every page change
-  useEffect(() => {
-    if (state !== "ok") return;
-    let cancelled = false;
-    supabase
-      .from("reviews")
-      .select("id", { count: "exact", head: true })
-      .eq("is_published", false)
-      .gte("rating", 4)
-      .then(({ count }) => {
-        if (!cancelled) setPending(count ?? 0);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [state, pathname]);
 
   // Close the mobile menu after navigating
   useEffect(() => {
@@ -126,17 +108,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         { href: "/admin/products", label: "Products", icon: "box" },
         { href: "/admin/offers", label: "Offers", icon: "tag" },
         { href: "/admin/trash", label: "Recycle bin", icon: "trash" },
-      ],
-    },
-    {
-      title: "Customers",
-      items: [
-        {
-          href: "/admin/reviews",
-          label: "Reviews",
-          icon: "star",
-          badge: pending,
-        },
       ],
     },
     {

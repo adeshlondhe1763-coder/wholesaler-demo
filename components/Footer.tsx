@@ -9,7 +9,6 @@ const explore = [
   { href: "/products", en: "All medicines", mr: "सर्व औषधे" },
   { href: "/products?view=sale", en: "Offers", mr: "ऑफर्स" },
   { href: "/products?view=new", en: "New arrivals", mr: "नवीन औषधे" },
-  { href: "/reviews", en: "Customer reviews", mr: "ग्राहकांचे अभिप्राय" },
   { href: "/contact", en: "Contact us", mr: "संपर्क करा" },
   { href: "/cart", en: "Your cart", mr: "तुमचे कार्ट" },
 ];
