@@ -1,3 +1,12 @@
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
+import {
+  isSupabaseProductImageUrl,
+  productImageAlt,
+} from "../lib/productImage";
+
 type Kind = "dropper" | "tub" | "tube" | "tonic";
 export type Look = { kind: Kind; accent: string; tint: string };
 
@@ -322,31 +331,60 @@ export default function ProductThumb({
   name,
   brand,
   potency,
+  size = 400,
+  backdrop = true,
+  className = "aspect-square w-full overflow-hidden bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#e1e9e4_100%)]",
+  imgPadding = "p-3",
 }: {
   category: string | null;
   imageUrl: string | null;
   name: string;
   brand?: string | null;
   potency?: string | null;
+  size?: number;
+  backdrop?: boolean;
+  className?: string;
+  imgPadding?: string;
 }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const look = (category && looks[category]) || fallback;
+  const showImage = Boolean(imageUrl && failedUrl !== imageUrl);
+  const alt = productImageAlt(name, brand, potency);
+  const imgClass = `size-full object-contain ${imgPadding} mix-blend-multiply`;
 
   return (
-    <div className="aspect-4/3 w-full overflow-hidden bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#e1e9e4_100%)]">
-      {imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={imageUrl}
-          alt={name}
-          className="size-full object-contain p-3 mix-blend-multiply"
-          loading="lazy"
-        />
+    <div className={className}>
+      {showImage && imageUrl ? (
+        isSupabaseProductImageUrl(imageUrl) ? (
+          <Image
+            src={imageUrl}
+            alt={alt}
+            width={size}
+            height={size}
+            loading="lazy"
+            unoptimized
+            onError={() => setFailedUrl(imageUrl)}
+            className={imgClass}
+          />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imageUrl}
+            alt={alt}
+            width={size}
+            height={size}
+            loading="lazy"
+            onError={() => setFailedUrl(imageUrl)}
+            className={imgClass}
+          />
+        )
       ) : (
         <Illustration
           look={look}
           name={name}
           brand={brand ?? ""}
           potency={potency ?? ""}
+          backdrop={backdrop}
         />
       )}
     </div>

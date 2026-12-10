@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 import { isSaleActive, rupees } from "../lib/pricing";
 import { MAX_CART_ITEMS, useCart, type CartItem } from "./CartProvider";
-import { Illustration, looks } from "./ProductThumb";
+import ProductThumb from "./ProductThumb";
 import { CartIcon } from "./Icons";
 import T from "./T";
 import { pick, useLang } from "./useLang";
@@ -15,27 +15,18 @@ type Props = { whatsappNumber: string | null; showPrices: boolean };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 function CartThumb({ item }: { item: CartItem }) {
-  const look = (item.category && looks[item.category]) || looks.Dilutions;
   return (
-    <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#e1e9e4_100%)] sm:size-20">
-      {item.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={item.imageUrl}
-          alt={item.name}
-          className="size-full object-contain p-1 mix-blend-multiply"
-        />
-      ) : (
-        <Illustration
-          look={look}
-          name={item.name}
-          brand={item.brand ?? ""}
-          potency={item.potency ?? ""}
-          backdrop={false}
-          className="size-full"
-        />
-      )}
-    </div>
+    <ProductThumb
+      category={item.category ?? null}
+      imageUrl={item.imageUrl ?? null}
+      name={item.name}
+      brand={item.brand}
+      potency={item.potency}
+      size={160}
+      backdrop={false}
+      className="size-16 shrink-0 overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#e1e9e4_100%)] sm:size-20"
+      imgPadding="p-1"
+    />
   );
 }
 

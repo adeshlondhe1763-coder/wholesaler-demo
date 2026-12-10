@@ -12,7 +12,7 @@ import AddToCartButton from "./AddToCartButton";
 import CategoryLabel from "./CategoryLabel";
 import { CartIcon, ChatIcon } from "./Icons";
 import PotencyGuide from "./PotencyGuide";
-import { Illustration, looks } from "./ProductThumb";
+import ProductThumb from "./ProductThumb";
 import T from "./T";
 import { pick, useLang } from "./useLang";
 
@@ -101,9 +101,6 @@ export default function ProductDetailClient({
   const descVisibilityClass =
     descEn && !descMr ? "t-en" : !descEn && descMr ? "t-mr" : "";
 
-  const look =
-    (product.category && looks[product.category]) || looks.Dilutions;
-
   const waDigits = (whatsappNumber ?? "").replace(/\D/g, "");
   const waText = encodeURIComponent(
     pick(
@@ -153,23 +150,16 @@ export default function ProductDetailClient({
 
       <section className="grid gap-6 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-10 lg:p-8">
         <div className="relative overflow-hidden rounded-2xl border border-stone-200/80 bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#e1e9e4_100%)]">
-          <div className="aspect-4/3 w-full">
-            {product.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={product.image_url}
-                alt={product.name}
-                className="size-full object-contain p-6 mix-blend-multiply"
-              />
-            ) : (
-              <Illustration
-                look={look}
-                name={product.name}
-                brand={product.brand ?? ""}
-                potency={product.potency ?? ""}
-              />
-            )}
-          </div>
+          <ProductThumb
+            category={product.category}
+            imageUrl={product.image_url}
+            name={product.name}
+            brand={product.brand}
+            potency={product.potency}
+            size={800}
+            className="aspect-square w-full overflow-hidden"
+            imgPadding="p-6"
+          />
 
           {onSale && showPrices && (
             <span className="absolute left-3 top-3 rounded-md bg-rose-600 px-2.5 py-1 text-xs font-bold tracking-wide text-white shadow-sm">
