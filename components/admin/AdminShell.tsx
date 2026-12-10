@@ -120,25 +120,20 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   const sidebar = (
     <div className="flex h-full flex-col bg-brand-900 text-emerald-50">
-      <div className="flex items-center gap-3 px-5 py-5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1">
+      <div className="flex items-center justify-between gap-3 px-4 py-5">
+        <span className="inline-flex items-center rounded-xl bg-white px-2.5 py-1.5 shadow-xs">
           <Image
-            src="/brand/logo-mark.png"
-            alt=""
-            width={32}
-            height={32}
+            src="/brand/logo-full.png"
+            alt={shop.name}
+            width={112}
+            height={79}
             unoptimized
-            className="size-8 object-contain"
+            className="h-auto w-28 object-contain"
           />
         </span>
-        <div className="min-w-0">
-          <p className="truncate font-display text-base font-semibold text-white">
-            {shop.shortName}
-          </p>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-200/70">
-            Admin
-          </p>
-        </div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200/80">
+          Admin
+        </p>
       </div>
 
       <nav
@@ -232,8 +227,20 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         >
           <Icon name="menu" className="size-6" />
         </button>
-        <span className="font-display text-base font-semibold">
-          {shop.shortName} Admin
+        <span className="flex items-center gap-2">
+          <span className="inline-flex rounded-lg bg-white px-2 py-0.5">
+            <Image
+              src="/brand/logo-full.png"
+              alt={shop.name}
+              width={64}
+              height={45}
+              unoptimized
+              className="h-7 w-auto object-contain"
+            />
+          </span>
+          <span className="text-xs font-semibold uppercase tracking-[0.15em] text-emerald-100">
+            Admin
+          </span>
         </span>
         <a
           href="/"

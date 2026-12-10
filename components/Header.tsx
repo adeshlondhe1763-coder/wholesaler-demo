@@ -50,26 +50,18 @@ export default function Header() {
       </div>
 
       <div className="bg-gradient-to-r from-brand-800 to-accent-700 text-white">
-        <div className="mx-auto flex max-w-360 flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:gap-6">
-          <Link href="/" className="flex shrink-0 items-center gap-2">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white p-1 shadow-xs">
+        <div className="mx-auto flex max-w-360 flex-wrap items-center gap-3 px-4 py-2 sm:px-6 lg:flex-nowrap lg:gap-6">
+          <Link href="/" className="flex shrink-0 items-center">
+            <span className="inline-flex items-center rounded-xl bg-white px-2.5 py-1 shadow-xs">
               <Image
-                src="/brand/logo-mark.png"
-                alt=""
-                width={28}
-                height={28}
+                src="/brand/logo-full.png"
+                alt={pick(lang, shop.name, shopMr.name)}
+                width={96}
+                height={68}
                 priority
                 unoptimized
-                className="h-7 w-7 object-contain"
+                className="h-9 w-auto object-contain sm:h-10"
               />
-            </span>
-            <span className="font-display text-lg font-semibold tracking-tight">
-              <span className="lg:hidden">
-                <T en={shop.shortName} mr={shopMr.shortName} />
-              </span>
-              <span className="hidden lg:inline">
-                <T en={shop.name} mr={shopMr.name} />
-              </span>
             </span>
           </Link>
 

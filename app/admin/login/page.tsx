@@ -50,20 +50,18 @@ export default function AdminLogin() {
       <div className="relative hidden overflow-hidden bg-linear-to-br from-brand-900 via-brand-800 to-accent-700 p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:24px_24px]" />
-        <div className="relative flex items-center gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-xs">
+        <div className="relative">
+          <div className="inline-flex rounded-2xl bg-white px-4 py-2.5 shadow-sm">
             <Image
-              src="/brand/logo-mark.png"
-              alt=""
-              width={32}
-              height={32}
+              src="/brand/logo-full.png"
+              alt={shop.name}
+              width={140}
+              height={99}
+              priority
               unoptimized
-              className="size-8 object-contain"
+              className="h-auto w-36 object-contain"
             />
-          </span>
-          <span className="font-display text-xl font-semibold">
-            {shop.name}
-          </span>
+          </div>
         </div>
         <div className="relative">
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-400">

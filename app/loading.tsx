@@ -1,5 +1,6 @@
 import Image from "next/image";
 import T from "../components/T";
+import { shop } from "../lib/shop";
 
 export default function Loading() {
   return (
@@ -14,16 +15,16 @@ export default function Loading() {
         role="status"
         aria-live="polite"
       >
-        <div className="relative flex size-16 items-center justify-center rounded-full bg-white shadow-lg">
+        <div className="relative flex size-20 items-center justify-center rounded-full bg-white shadow-lg">
           <div className="loading-ring absolute inset-0 rounded-full" />
           <Image
-            src="/brand/logo-mark.png"
-            alt=""
-            width={40}
-            height={40}
+            src="/brand/logo-full.png"
+            alt={shop.name}
+            width={56}
+            height={39}
             priority
             unoptimized
-            className="size-10 object-contain"
+            className="h-auto w-14 object-contain"
           />
         </div>
         <span className="sr-only">

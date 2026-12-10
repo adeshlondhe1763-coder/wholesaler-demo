@@ -29,10 +29,8 @@ export default function IntroSplash() {
 
   if (gone || pathname.startsWith("/admin")) return null;
 
-  const subEn =
-    shop.name.replace(shop.shortName, "").trim() || "Homeopathic care";
-  const subMr =
-    shopMr.name.replace(shopMr.shortName, "").trim() || "होमिओपॅथिक सेवा";
+  const subEn = "Homeopathic medicines";
+  const subMr = "होमिओपॅथिक औषधे";
 
   return (
     <div className="intro" role="dialog" aria-label="Welcome">
