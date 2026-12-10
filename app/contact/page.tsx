@@ -7,6 +7,7 @@ import { getCachedSettings } from "../../lib/catalogCache";
 import { shop } from "../../lib/shop";
 import { shopMr } from "../../lib/shopMr";
 
+export const instant = false;
 export const metadata = { title: "Contact us" };
 
 export default async function ContactPage() {
