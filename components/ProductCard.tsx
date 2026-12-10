@@ -80,9 +80,10 @@ export default function ProductCard({
             name={product.name}
             brand={product.brand}
             potency={product.potency}
+            compact
           />
           {onSale && showPrices && (
-            <span className="absolute left-2 top-2 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
+            <span className="absolute left-2 top-2 rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">
               <T en={`${percentOff}% OFF`} mr={`${percentOff}% सूट`} />
             </span>
           )}
@@ -93,83 +94,86 @@ export default function ProductCard({
           )}
         </div>
 
-        <div className="px-3 pt-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700">
+        <div className="px-2.5 pt-2.5 sm:px-3 sm:pt-3">
+          <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-700">
             {product.brand}
           </p>
-          <h3 className="mt-0.5 line-clamp-2 min-h-9 text-[13px] font-semibold leading-snug text-stone-900 group-hover:text-brand-700">
+          <h3 className="mt-0.5 line-clamp-2 text-[13px] font-semibold leading-tight text-stone-900 group-hover:text-brand-700">
             {product.name}
           </h3>
           {details && (
-            <p className="mt-0.5 text-[11px] text-stone-500">{details}</p>
+            <p className="mt-0.5 truncate text-[11px] leading-tight text-stone-500">
+              {details}
+            </p>
           )}
         </div>
       </Link>
 
-      <div className="mt-auto flex flex-col px-3 pb-3 pt-3">
-          {left !== null && (
-            <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-amber-700">
-              <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
-              <T
-                en={left === 1 ? "Only 1 left" : `Only ${left} left`}
-                mr={left === 1 ? "फक्त 1 उरले" : `फक्त ${left} उरले`}
-              />
-            </p>
-          )}
+      <div className="mt-auto flex flex-col px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3">
+        {left !== null && (
+          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-amber-700">
+            <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-amber-500" />
+            <T
+              en={left === 1 ? "Only 1 left" : `Only ${left} left`}
+              mr={left === 1 ? "फक्त 1 उरले" : `फक्त ${left} उरले`}
+            />
+          </p>
+        )}
 
-          {showPrices ? (
-            <div className="mb-2">
-              <p className="flex flex-wrap items-baseline gap-x-2">
-                {onSale ? (
-                  <>
-                    <span className="text-base font-bold text-emerald-700">
-                      {rupees(product.sale_price as number)}
-                    </span>
-                    <span className="text-xs font-medium text-rose-600 line-through">
-                      {rupees(product.regular_price)}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-base font-semibold text-stone-900">
+        {showPrices ? (
+          <div className="mb-2">
+            <p className="flex flex-wrap items-baseline gap-x-1.5 leading-tight">
+              {onSale ? (
+                <>
+                  <span className="text-[15px] font-bold text-emerald-700">
+                    {rupees(product.sale_price as number)}
+                  </span>
+                  <span className="text-xs font-medium text-rose-600 line-through">
                     {rupees(product.regular_price)}
                   </span>
-                )}
-              </p>
-              {endsLabel && (
-                <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-rose-600">
-                  <span className="size-1.5 animate-pulse rounded-full bg-rose-500" />
-                  <T en={endsLabel.en} mr={endsLabel.mr} />
-                </p>
+                </>
+              ) : (
+                <span className="text-[15px] font-semibold text-stone-900">
+                  {rupees(product.regular_price)}
+                </span>
               )}
-            </div>
-          ) : (
-            <p className="mb-2 text-xs text-stone-500">
-              <T en="Price on request" mr="किंमत विचारा" />
             </p>
-          )}
+            {endsLabel && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-rose-600">
+                <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
+                <T en={endsLabel.en} mr={endsLabel.mr} />
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="mb-2 text-xs leading-tight text-stone-500">
+            <T en="Price on request" mr="किंमत विचारा" />
+          </p>
+        )}
 
-          {outOfStock ? (
-            <button
-              className="w-full cursor-not-allowed rounded-lg bg-stone-200 px-3 py-1.5 text-xs font-medium text-stone-500"
-              disabled
-              type="button"
-            >
-              <T en="Unavailable" mr="उपलब्ध नाही" />
-            </button>
-          ) : (
-            <AddToCartButton
-              id={product.id}
-              name={product.name}
-              brand={product.brand}
-              packSize={product.pack_size}
-              potency={product.potency}
-              unitPrice={price}
-              regularPrice={Number(product.regular_price)}
-              category={product.category}
-              imageUrl={product.image_url}
-              stockQty={product.stock_qty ?? null}
-            />
-          )}
+        {outOfStock ? (
+          <button
+            className="h-9 w-full cursor-not-allowed rounded-lg bg-stone-200 px-3 text-xs font-medium whitespace-nowrap text-stone-500"
+            disabled
+            type="button"
+          >
+            <T en="Unavailable" mr="उपलब्ध नाही" />
+          </button>
+        ) : (
+          <AddToCartButton
+            id={product.id}
+            name={product.name}
+            brand={product.brand}
+            packSize={product.pack_size}
+            potency={product.potency}
+            unitPrice={price}
+            regularPrice={Number(product.regular_price)}
+            category={product.category}
+            imageUrl={product.image_url}
+            stockQty={product.stock_qty ?? null}
+            className="h-9 w-full rounded-lg bg-brand-700 px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-800 data-[added=true]:bg-brand-100 data-[added=true]:bg-none data-[added=true]:text-brand-900"
+          />
+        )}
       </div>
     </div>
   );

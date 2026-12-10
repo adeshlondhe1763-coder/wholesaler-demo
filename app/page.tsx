@@ -22,8 +22,9 @@ export const instant = false;
 const cols =
   "id, name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, image_url, stock_qty, stock_updated_at";
 
-// Shows six cards across on wide screens, and scrolls for more
-const rowItem = "w-40 shrink-0 snap-start sm:w-44 lg:w-[calc((100%-5rem)/6)]";
+// Shows five/six cards across on wide screens, two on small phones
+const rowItem =
+  "w-[calc((100%-0.75rem)/2)] shrink-0 snap-start md:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)] xl:w-[calc((100%-4rem)/5)] 2xl:w-[calc((100%-5rem)/6)]";
 
 export default async function HomePage() {
   const [saleRes, newRes, brandRes, settingsRes] = await Promise.all([

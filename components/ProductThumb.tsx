@@ -207,6 +207,7 @@ export function Illustration({
   brand,
   potency,
   backdrop = true,
+  compact = false,
   className = "size-full",
 }: {
   look: Look;
@@ -214,11 +215,17 @@ export function Illustration({
   brand: string;
   potency: string;
   backdrop?: boolean;
+  compact?: boolean;
   className?: string;
 }) {
   const { kind, accent, tint } = look;
   const lines = wrap(name, kind === "tube" ? 10 : 11);
   const label = { accent, brand, lines, potency };
+  const bottleTransform = compact
+    ? kind === "tub"
+      ? "translate(100 84) scale(1.18) translate(-100 -84)"
+      : "translate(100 76) scale(1.1) translate(-100 -76)"
+    : undefined;
 
   return (
     <svg
@@ -229,8 +236,16 @@ export function Illustration({
     >
       <Defs />
       {backdrop && (
-        <circle cx="100" cy="76" r="54" fill={tint} opacity="0.45" />
+        <circle
+          cx="100"
+          cy="76"
+          r={compact ? 40 : 54}
+          fill={tint}
+          opacity="0.45"
+        />
       )}
+
+      <g transform={bottleTransform}>
 
       {kind === "tube" ? (
         <>
@@ -321,6 +336,7 @@ export function Illustration({
           <Label x={76} y={72} w={48} h={48} {...label} />
         </>
       )}
+      </g>
     </svg>
   );
 }
@@ -333,8 +349,9 @@ export default function ProductThumb({
   potency,
   size = 400,
   backdrop = true,
-  className = "aspect-square w-full overflow-hidden bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#e1e9e4_100%)]",
-  imgPadding = "p-3",
+  compact = false,
+  className,
+  imgPadding,
 }: {
   category: string | null;
   imageUrl: string | null;
@@ -343,6 +360,7 @@ export default function ProductThumb({
   potency?: string | null;
   size?: number;
   backdrop?: boolean;
+  compact?: boolean;
   className?: string;
   imgPadding?: string;
 }) {
@@ -350,10 +368,14 @@ export default function ProductThumb({
   const look = (category && looks[category]) || fallback;
   const showImage = Boolean(imageUrl && failedUrl !== imageUrl);
   const alt = productImageAlt(name, brand, potency);
-  const imgClass = `size-full object-contain ${imgPadding} mix-blend-multiply`;
+  const boxClass =
+    className ??
+    `${compact ? "aspect-[4/3]" : "aspect-square"} w-full overflow-hidden bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#e1e9e4_100%)]`;
+  const padClass = imgPadding ?? (compact ? "p-2" : "p-3");
+  const imgClass = `size-full object-contain ${padClass} mix-blend-multiply`;
 
   return (
-    <div className={className}>
+    <div className={boxClass}>
       {showImage && imageUrl ? (
         isSupabaseProductImageUrl(imageUrl) ? (
           <Image
@@ -385,6 +407,7 @@ export default function ProductThumb({
           brand={brand ?? ""}
           potency={potency ?? ""}
           backdrop={backdrop}
+          compact={compact}
         />
       )}
     </div>
