@@ -50,8 +50,8 @@ export default function Header() {
       </div>
 
       <div className="bg-gradient-to-r from-brand-800 to-accent-700 text-white">
-        <div className="mx-auto flex max-w-360 flex-wrap items-center gap-3 px-4 py-2 sm:px-6 lg:flex-nowrap lg:gap-6">
-          <Link href="/" className="flex shrink-0 items-center">
+        <div className="mx-auto flex max-w-360 flex-wrap items-center gap-3 px-4 py-2 sm:px-6 lg:grid lg:grid-cols-[1fr_minmax(0,32rem)_1fr] lg:items-center lg:gap-6 xl:grid-cols-[1fr_minmax(0,42rem)_1fr]">
+          <Link href="/" className="flex shrink-0 items-center lg:justify-self-start">
             <span className="inline-flex items-center rounded-xl bg-white px-2.5 py-1 shadow-xs">
               <Image
                 src="/brand/logo-full.png"
@@ -69,7 +69,7 @@ export default function Header() {
             action="/products"
             method="get"
             role="search"
-            className="order-last flex w-full overflow-hidden rounded-md bg-white lg:order-none lg:max-w-2xl lg:flex-1"
+            className="order-last flex w-full overflow-hidden rounded-md bg-white lg:order-none"
           >
             <input
               type="search"
@@ -99,7 +99,7 @@ export default function Header() {
             </button>
           </form>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0 lg:justify-self-end">
             <LangSwitch />
             <CartIconLink />
           </div>
