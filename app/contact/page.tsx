@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import ContactCards from "../../components/ContactCards";
 import ContactForm from "../../components/ContactForm";
 import T from "../../components/T";
@@ -9,6 +10,7 @@ import { shopMr } from "../../lib/shopMr";
 export const metadata = { title: "Contact us" };
 
 export default async function ContactPage() {
+  await connection();
   const settings = await getCachedSettings().catch(() => null);
   const wa = settings?.whatsapp_number ?? null;
   const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(shop.mapQuery)}&output=embed`;
