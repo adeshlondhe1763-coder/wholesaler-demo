@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -120,8 +121,15 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const sidebar = (
     <div className="flex h-full flex-col bg-brand-900 text-emerald-50">
       <div className="flex items-center gap-3 px-5 py-5">
-        <span className="flex size-10 items-center justify-center rounded-xl bg-white/10 text-gold-400">
-          <Icon name="leaf" className="size-6" />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1">
+          <Image
+            src="/brand/logo-mark.png"
+            alt=""
+            width={32}
+            height={32}
+            unoptimized
+            className="size-8 object-contain"
+          />
         </span>
         <div className="min-w-0">
           <p className="truncate font-display text-base font-semibold text-white">

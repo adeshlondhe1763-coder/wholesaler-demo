@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { shop } from "../lib/shop";
@@ -38,15 +39,17 @@ export default function IntroSplash() {
       <div className="intro-panel intro-panel-top" />
       <div className="intro-panel intro-panel-bottom" />
       <div className="intro-content">
-        <svg
-          viewBox="0 0 24 24"
-          className="intro-mark size-24"
-          aria-hidden="true"
-        >
-          <circle pathLength={1} cx="12" cy="12" r="11.2" />
-          <path pathLength={1} d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15" />
-          <path pathLength={1} d="M5 19c3-5 6-8 10-10" />
-        </svg>
+        <div className="intro-card rounded-2xl bg-white px-6 py-4 shadow-xl">
+          <Image
+            src="/brand/logo-full.png"
+            alt={shop.name}
+            width={200}
+            height={141}
+            priority
+            unoptimized
+            className="h-auto w-40 object-contain sm:w-48"
+          />
+        </div>
         <p className="intro-word">
           <T en={shop.shortName} mr={shopMr.shortName} />
         </p>

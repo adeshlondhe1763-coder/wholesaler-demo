@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { supabase } from "../../../lib/supabase";
@@ -50,8 +51,15 @@ export default function AdminLogin() {
         <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:24px_24px]" />
         <div className="relative flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-white/10 text-gold-400">
-            <Icon name="leaf" className="size-6" />
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-xs">
+            <Image
+              src="/brand/logo-mark.png"
+              alt=""
+              width={32}
+              height={32}
+              unoptimized
+              className="size-8 object-contain"
+            />
           </span>
           <span className="font-display text-xl font-semibold">
             {shop.name}
@@ -86,6 +94,17 @@ export default function AdminLogin() {
 
       <div className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm">
+          <div className="mb-6 inline-flex rounded-2xl border border-stone-200 bg-white px-4 py-2.5 shadow-xs">
+            <Image
+              src="/brand/logo-full.png"
+              alt={shop.name}
+              width={140}
+              height={99}
+              priority
+              unoptimized
+              className="h-auto w-32 object-contain sm:w-36"
+            />
+          </div>
           <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
             Sign in
           </h2>

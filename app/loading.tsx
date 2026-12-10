@@ -1,4 +1,4 @@
-import { LeafIcon } from "../components/Icons";
+import Image from "next/image";
 import T from "../components/T";
 
 export default function Loading() {
@@ -14,9 +14,17 @@ export default function Loading() {
         role="status"
         aria-live="polite"
       >
-        <div className="relative flex size-16 items-center justify-center rounded-full bg-white/85 shadow-lg">
+        <div className="relative flex size-16 items-center justify-center rounded-full bg-white shadow-lg">
           <div className="loading-ring absolute inset-0 rounded-full" />
-          <LeafIcon className="size-6 text-brand-700" />
+          <Image
+            src="/brand/logo-mark.png"
+            alt=""
+            width={40}
+            height={40}
+            priority
+            unoptimized
+            className="size-10 object-contain"
+          />
         </div>
         <span className="sr-only">
           <T en="Loading…" mr="लोड होत आहे…" />

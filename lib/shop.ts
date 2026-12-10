@@ -20,7 +20,7 @@ export const shop = {
   licence: "Drug Licence No. MH-SOL-599563",
   // The Google Business listing is the source for this: replace with the exact address
   heroImage: "/hero.jpg", // e.g. "/shop.jpg" after you copy a photo into the public folder
-  logo: "", // e.g. "/logo.png", used in a later step
+  logo: "/brand/logo-full.png",
   mapQuery: "Suman Homeo Pharmacy Venegaon Solapur",
   brands: ["SBL", "Bakson", "Wheezal", "NewLife", "Adven"], // confirm spelling with him
 };

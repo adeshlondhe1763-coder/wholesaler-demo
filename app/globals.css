@@ -294,24 +294,8 @@ html[data-seen="1"] .intro {
   color: #ecfdf5;
   animation: fadeOut 0.4s ease 1.9s forwards;
 }
-.intro-mark circle,
-.intro-mark path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: draw 1.1s ease forwards;
-}
-.intro-mark circle {
-  stroke: rgba(236, 253, 245, 0.55);
-  stroke-width: 0.4px;
-  animation-delay: 0.1s;
-}
-.intro-mark path {
-  stroke: #e3c26a;
-  stroke-width: 0.8px;
-  animation-delay: 0.5s;
+.intro-card {
+  animation: fadeUp 0.7s ease 0.1s both;
 }
 .intro-word {
   margin-top: 1.4rem;

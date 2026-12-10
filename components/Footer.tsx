@@ -1,8 +1,9 @@
+import Image from "next/image";
 import Link from "next/link";
 import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import T from "./T";
-import { ClockIcon, LeafIcon, PhoneIcon, PinIcon, ShieldIcon } from "./Icons";
+import { ClockIcon, PhoneIcon, PinIcon, ShieldIcon } from "./Icons";
 
 const explore = [
   { href: "/", en: "Home", mr: "मुख्यपृष्ठ" },
@@ -26,13 +27,15 @@ export default function Footer() {
       <div className="relative mx-auto max-w-360 px-4 pt-14 sm:px-6">
         <div className="grid gap-10 pb-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.9fr_1.2fr]">
           <div>
-            <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-full bg-white/10 text-gold-400">
-                <LeafIcon className="size-6" />
-              </span>
-              <p className="font-display text-xl font-semibold text-white">
-                <T en={shop.name} mr={shopMr.name} />
-              </p>
+            <div className="inline-flex rounded-2xl bg-white px-4 py-2.5 shadow-sm">
+              <Image
+                src="/brand/logo-full.png"
+                alt={shop.name}
+                width={160}
+                height={113}
+                unoptimized
+                className="h-auto w-36 object-contain sm:w-40"
+              />
             </div>
             <p className="mt-4 max-w-xs text-sm text-emerald-100/80">
               <T en={shop.tagline} mr={shopMr.tagline} />

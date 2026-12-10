@@ -1,9 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CartIconLink } from "./CartProvider";
-import { LeafIcon } from "./Icons";
 import LangSwitch from "./LangSwitch";
 import T from "./T";
 import { pick, useLang } from "./useLang";
@@ -52,8 +52,16 @@ export default function Header() {
       <div className="bg-gradient-to-r from-brand-800 to-accent-700 text-white">
         <div className="mx-auto flex max-w-360 flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:gap-6">
           <Link href="/" className="flex shrink-0 items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
-              <LeafIcon className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white p-1 shadow-xs">
+              <Image
+                src="/brand/logo-mark.png"
+                alt=""
+                width={28}
+                height={28}
+                priority
+                unoptimized
+                className="h-7 w-7 object-contain"
+              />
             </span>
             <span className="font-display text-lg font-semibold tracking-tight">
               <span className="lg:hidden">
