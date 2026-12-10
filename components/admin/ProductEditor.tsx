@@ -19,6 +19,8 @@ type Form = {
   marg_code: string;
   in_stock: boolean;
   image_url: string;
+  description_en: string;
+  description_mr: string;
 };
 
 const blank: Form = {
@@ -34,6 +36,8 @@ const blank: Form = {
   marg_code: "",
   in_stock: true,
   image_url: "",
+  description_en: "",
+  description_mr: "",
 };
 
 type Orig = { sale_price: number | null; sale_ends_at: string | null };
@@ -76,7 +80,18 @@ function friendly(message: string) {
     return "The sale price must be lower than the regular price.";
   if (message.includes("products_name_not_blank"))
     return "The product name cannot be empty.";
+  if (
+    message.includes("description_en") ||
+    message.includes("description_mr")
+  )
+    return "Run the product_descriptions migration first.";
   return message;
+}
+
+function isMissingDescColumn(message: string) {
+  return (
+    message.includes("description_en") || message.includes("description_mr")
+  );
 }
 
 export default function ProductEditor({ productId }: { productId?: number }) {
@@ -84,6 +99,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
   const isNew = productId === undefined;
   const [f, setF] = useState<Form>(blank);
   const [orig, setOrig] = useState<Orig | null>(null);
+  const [hasDescCols, setHasDescCols] = useState(true);
   const [loaded, setLoaded] = useState(isNew);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [brands, setBrands] = useState<string[]>([]);
@@ -139,6 +155,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
           sale_price: data.sale_price,
           sale_ends_at: data.sale_ends_at,
         });
+        setHasDescCols("description_en" in data && "description_mr" in data);
         setF({
           name: data.name ?? "",
           brand: data.brand ?? "",
@@ -156,6 +173,8 @@ export default function ProductEditor({ productId }: { productId?: number }) {
           marg_code: data.marg_code ?? "",
           in_stock: data.in_stock !== false,
           image_url: data.image_url ?? "",
+          description_en: data.description_en ?? "",
+          description_mr: data.description_mr ?? "",
         });
         setLoaded(true);
       });
@@ -246,6 +265,10 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       salePrice !== null && f.sale_ends_at
         ? new Date(f.sale_ends_at).toISOString()
         : null;
+    const descEn = f.description_en.trim() || null;
+    const descMr = f.description_mr.trim() || null;
+    const hasDescInput = descEn !== null || descMr !== null;
+
     const payload: Record<string, unknown> = {
       name: f.name.trim(),
       brand: f.brand.trim(),
@@ -261,8 +284,18 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       image_url: f.image_url.trim() || null,
     };
 
+    if (hasDescCols || hasDescInput) {
+      payload.description_en = descEn;
+      payload.description_mr = descMr;
+    }
+
     if (isNew) {
-      const { error: err } = await supabase.from("products").insert(payload);
+      let { error: err } = await supabase.from("products").insert(payload);
+      if (err && isMissingDescColumn(err.message) && !hasDescInput) {
+        delete payload.description_en;
+        delete payload.description_mr;
+        ({ error: err } = await supabase.from("products").insert(payload));
+      }
       setSaving(false);
       if (err) {
         setError(friendly(err.message));
@@ -279,10 +312,18 @@ export default function ProductEditor({ productId }: { productId?: number }) {
     ) {
       payload.sale_id = null;
     }
-    const { error: err } = await supabase
+    let { error: err } = await supabase
       .from("products")
       .update(payload)
       .eq("id", productId);
+    if (err && isMissingDescColumn(err.message) && !hasDescInput) {
+      delete payload.description_en;
+      delete payload.description_mr;
+      ({ error: err } = await supabase
+        .from("products")
+        .update(payload)
+        .eq("id", productId));
+    }
     setSaving(false);
     if (err) {
       setError(friendly(err.message));
@@ -406,6 +447,34 @@ export default function ProductEditor({ productId }: { productId?: number }) {
                   value={f.pack_size}
                   onChange={(e) => set("pack_size", e.target.value)}
                   maxLength={30}
+                />
+              </Field>
+            </div>
+          </Card>
+
+          <Card
+            title="Descriptions"
+            description="Optional factual summary shown on the product page (source substance, form, pack and brand — no disease or treatment claims)"
+          >
+            <div className="space-y-4">
+              <Field label="Description (English)">
+                <textarea
+                  className={field}
+                  rows={3}
+                  value={f.description_en}
+                  onChange={(e) => set("description_en", e.target.value)}
+                  maxLength={600}
+                  placeholder="Factual description of source substance, preparation form, pack size and brand."
+                />
+              </Field>
+              <Field label="Description (Marathi)">
+                <textarea
+                  className={field}
+                  rows={3}
+                  value={f.description_mr}
+                  onChange={(e) => set("description_mr", e.target.value)}
+                  maxLength={600}
+                  placeholder="मूळ घटक, स्वरूप, पॅक आकार आणि कंपनीबद्दल वस्तुनिष्ठ माहिती."
                 />
               </Field>
             </div>
