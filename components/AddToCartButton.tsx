@@ -15,6 +15,8 @@ type AddToCartButtonProps = {
   category?: string | null;
   imageUrl?: string | null;
   stockQty?: number | null;
+  qty?: number;
+  className?: string;
 };
 
 export default function AddToCartButton({
@@ -28,6 +30,8 @@ export default function AddToCartButton({
   category,
   imageUrl,
   stockQty,
+  qty = 1,
+  className,
 }: AddToCartButtonProps) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
@@ -40,18 +44,21 @@ export default function AddToCartButton({
   }, []);
 
   function handleClick() {
-    addItem({
-      id,
-      name,
-      brand,
-      packSize,
-      potency,
-      unitPrice,
-      regularPrice,
-      category: category ?? null,
-      imageUrl: imageUrl ?? null,
-      stockQty: stockQty ?? null,
-    });
+    addItem(
+      {
+        id,
+        name,
+        brand,
+        packSize,
+        potency,
+        unitPrice,
+        regularPrice,
+        category: category ?? null,
+        imageUrl: imageUrl ?? null,
+        stockQty: stockQty ?? null,
+      },
+      qty,
+    );
     setAdded(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setAdded(false), 1200);
@@ -59,11 +66,15 @@ export default function AddToCartButton({
 
   return (
     <button
-      className={`w-full rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-        added
-          ? "bg-brand-100 text-brand-900"
-          : "bg-brand-700 text-white hover:bg-brand-800"
-      }`}
+      className={
+        className ??
+        `w-full rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+          added
+            ? "bg-brand-100 text-brand-900"
+            : "bg-brand-700 text-white hover:bg-brand-800"
+        }`
+      }
+      data-added={added ? "true" : undefined}
       onClick={handleClick}
       aria-live="polite"
       type="button"

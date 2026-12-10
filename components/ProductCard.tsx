@@ -1,3 +1,4 @@
+import Link from "next/link";
 import AddToCartButton from "./AddToCartButton";
 import ProductThumb from "./ProductThumb";
 import T from "./T";
@@ -63,44 +64,49 @@ export default function ProductCard({
       ? product.stock_qty
       : null;
 
+  const detailHref = `/products/${product.id}`;
+
   return (
     <div
       className={`product-card flex h-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white ${
         outOfStock ? "opacity-70" : ""
       }`}
     >
-      <div className="relative">
-        <ProductThumb
-          category={product.category}
-          imageUrl={product.image_url}
-          name={product.name}
-          brand={product.brand}
-          potency={product.potency}
-        />
-        {onSale && showPrices && (
-          <span className="absolute left-2 top-2 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
-            <T en={`${percentOff}% OFF`} mr={`${percentOff}% सूट`} />
-          </span>
-        )}
-        {outOfStock && (
-          <span className="absolute right-2 top-2 rounded-full bg-stone-800 px-2 py-0.5 text-[10px] font-medium text-white">
-            <T en="Out of stock" mr="संपले आहे" />
-          </span>
-        )}
-      </div>
+      <Link href={detailHref} className="group block">
+        <div className="relative">
+          <ProductThumb
+            category={product.category}
+            imageUrl={product.image_url}
+            name={product.name}
+            brand={product.brand}
+            potency={product.potency}
+          />
+          {onSale && showPrices && (
+            <span className="absolute left-2 top-2 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
+              <T en={`${percentOff}% OFF`} mr={`${percentOff}% सूट`} />
+            </span>
+          )}
+          {outOfStock && (
+            <span className="absolute right-2 top-2 rounded-full bg-stone-800 px-2 py-0.5 text-[10px] font-medium text-white">
+              <T en="Out of stock" mr="संपले आहे" />
+            </span>
+          )}
+        </div>
 
-      <div className="flex flex-1 flex-col p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700">
-          {product.brand}
-        </p>
-        <h3 className="mt-0.5 line-clamp-2 min-h-9 text-[13px] font-semibold leading-snug text-stone-900">
-          {product.name}
-        </h3>
-        {details && (
-          <p className="mt-0.5 text-[11px] text-stone-500">{details}</p>
-        )}
+        <div className="px-3 pt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700">
+            {product.brand}
+          </p>
+          <h3 className="mt-0.5 line-clamp-2 min-h-9 text-[13px] font-semibold leading-snug text-stone-900 group-hover:text-brand-700">
+            {product.name}
+          </h3>
+          {details && (
+            <p className="mt-0.5 text-[11px] text-stone-500">{details}</p>
+          )}
+        </div>
+      </Link>
 
-        <div className="mt-auto pt-3">
+      <div className="mt-auto flex flex-col px-3 pb-3 pt-3">
           {left !== null && (
             <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-amber-700">
               <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
@@ -164,7 +170,6 @@ export default function ProductCard({
               stockQty={product.stock_qty ?? null}
             />
           )}
-        </div>
       </div>
     </div>
   );

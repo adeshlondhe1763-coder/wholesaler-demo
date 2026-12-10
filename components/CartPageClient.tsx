@@ -350,7 +350,16 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                           </p>
                         )}
                         <h2 className="font-semibold leading-snug text-stone-900">
-                          {it.name}
+                          {gone ? (
+                            it.name
+                          ) : (
+                            <Link
+                              href={`/products/${it.id}`}
+                              className="hover:text-brand-700 hover:underline"
+                            >
+                              {it.name}
+                            </Link>
+                          )}
                         </h2>
                         {details && (
                           <p className="mt-0.5 text-sm text-stone-500">

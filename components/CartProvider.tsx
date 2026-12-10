@@ -37,7 +37,7 @@ type PriceUpdate = {
 
 type CartContextValue = {
   items: CartItem[];
-  addItem: (item: NewCartItem) => void;
+  addItem: (item: NewCartItem, qty?: number) => void;
   setQty: (id: CartItem["id"], qty: number) => void;
   removeItem: (id: CartItem["id"]) => void;
   clear: () => void;
@@ -113,7 +113,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items, loaded]);
 
-  const addItem = useCallback((newItem: NewCartItem) => {
+  const addItem = useCallback((newItem: NewCartItem, qty = 1) => {
+    const count = Math.max(1, Math.min(999, Math.floor(qty) || 1));
     setItems((currentItems) => {
       const existing = currentItems.find((item) => item.id === newItem.id);
       if (existing) {
@@ -122,7 +123,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             ? {
                 ...item,
                 ...newItem,
-                qty: item.qty + 1,
+                qty: Math.min(999, item.qty + count),
               }
             : item,
         );
@@ -130,7 +131,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       if (currentItems.length >= MAX_CART_ITEMS) return currentItems;
 
-      return [...currentItems, { ...newItem, qty: 1 }];
+      return [...currentItems, { ...newItem, qty: count }];
     });
   }, []);
 
