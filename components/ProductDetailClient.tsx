@@ -8,10 +8,6 @@ import {
   rupees,
   timeLeftLabel,
 } from "../lib/pricing";
-import {
-  hasMedicineInfoContent,
-  type MedicineInfoRow,
-} from "../lib/medicineInfo";
 import AddToCartButton from "./AddToCartButton";
 import CategoryLabel from "./CategoryLabel";
 import { CartIcon, ChatIcon } from "./Icons";
@@ -39,7 +35,6 @@ export type ProductDetailItem = {
 type Props = {
   initialId: number;
   variants: ProductDetailItem[];
-  medicineInfo?: MedicineInfoRow | null;
   showPrices: boolean;
   whatsappNumber: string | null;
   saleBanner: string | null;
@@ -55,7 +50,6 @@ function variantLabel(v: ProductDetailItem) {
 export default function ProductDetailClient({
   initialId,
   variants,
-  medicineInfo,
   showPrices,
   whatsappNumber,
   saleBanner,
@@ -411,111 +405,6 @@ export default function ProductDetailClient({
           </div>
         </div>
       </section>
-
-      {hasMedicineInfoContent(medicineInfo) && medicineInfo && (
-        <section
-          aria-labelledby="about-medicine-title"
-          className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-7"
-        >
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">
-            <T en="Medicine reference" mr="औषधाची संदर्भ माहिती" />
-          </p>
-          <h2
-            id="about-medicine-title"
-            className="mt-1 font-display text-xl font-semibold text-stone-900 sm:text-2xl"
-          >
-            <T en="About this medicine" mr="या औषधाविषयी" />
-          </h2>
-
-          {(medicineInfo.source_substance_en?.trim() ||
-            medicineInfo.source_substance_mr?.trim() ||
-            medicineInfo.form_en?.trim() ||
-            medicineInfo.form_mr?.trim() ||
-            product.brand ||
-            product.pack_size) && (
-            <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {(medicineInfo.source_substance_en?.trim() ||
-                medicineInfo.source_substance_mr?.trim()) && (
-                <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                    <T en="Source substance" mr="मूळ घटक" />
-                  </dt>
-                  <dd className="mt-1 text-sm font-medium text-stone-900">
-                    <T
-                      en={
-                        medicineInfo.source_substance_en?.trim() ||
-                        medicineInfo.source_substance_mr?.trim()
-                      }
-                      mr={
-                        medicineInfo.source_substance_mr?.trim() ||
-                        medicineInfo.source_substance_en?.trim()
-                      }
-                    />
-                  </dd>
-                </div>
-              )}
-
-              {(medicineInfo.form_en?.trim() ||
-                medicineInfo.form_mr?.trim()) && (
-                <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                    <T en="Form" mr="स्वरूप" />
-                  </dt>
-                  <dd className="mt-1 text-sm font-medium text-stone-900">
-                    <T
-                      en={
-                        medicineInfo.form_en?.trim() ||
-                        medicineInfo.form_mr?.trim()
-                      }
-                      mr={
-                        medicineInfo.form_mr?.trim() ||
-                        medicineInfo.form_en?.trim()
-                      }
-                    />
-                  </dd>
-                </div>
-              )}
-
-              {product.brand && (
-                <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                    <T en="Brand" mr="कंपनी" />
-                  </dt>
-                  <dd className="mt-1 text-sm font-medium text-stone-900">
-                    {product.brand}
-                  </dd>
-                </div>
-              )}
-
-              {product.pack_size && (
-                <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                    <T en="Pack size" mr="पॅक आकार" />
-                  </dt>
-                  <dd className="mt-1 text-sm font-medium text-stone-900">
-                    {product.pack_size}
-                  </dd>
-                </div>
-              )}
-            </dl>
-          )}
-
-          {(medicineInfo.about_en?.trim() || medicineInfo.about_mr?.trim()) && (
-            <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-stone-700 sm:text-base">
-              <T
-                en={
-                  medicineInfo.about_en?.trim() ||
-                  medicineInfo.about_mr?.trim()
-                }
-                mr={
-                  medicineInfo.about_mr?.trim() ||
-                  medicineInfo.about_en?.trim()
-                }
-              />
-            </p>
-          )}
-        </section>
-      )}
 
       <PotencyGuide />
     </main>
