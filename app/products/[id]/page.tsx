@@ -5,6 +5,10 @@ import { connection } from "next/server";
 import ProductDetailClient, {
   type ProductDetailItem,
 } from "../../../components/ProductDetailClient";
+import {
+  normalizeMedicineKey,
+  type MedicineInfoRow,
+} from "../../../lib/medicineInfo";
 import { shop } from "../../../lib/shop";
 import { supabase } from "../../../lib/supabase";
 
@@ -30,6 +34,25 @@ const getProduct = cache(async (rawId: string) => {
     .maybeSingle();
   if (error || !data) return null;
   return data as ProductDetailItem;
+});
+
+const getMedicineInfo = cache(async (name: string) => {
+  const key = normalizeMedicineKey(name);
+  if (!key) return null;
+  try {
+    const { data, error } = await supabase
+      .from("medicine_info")
+      .select(
+        "id, name_key, source_substance_en, source_substance_mr, form_en, form_mr, about_en, about_mr, status",
+      )
+      .eq("name_key", key)
+      .eq("status", "approved")
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as MedicineInfoRow;
+  } catch {
+    return null;
+  }
 });
 
 export async function generateMetadata({
@@ -76,7 +99,7 @@ export default async function ProductDetailPage({
   const product = await getProduct(id);
   if (!product) notFound();
 
-  const [settingsRes, siblingsRes] = await Promise.all([
+  const [settingsRes, siblingsRes, medicineInfo] = await Promise.all([
     supabase
       .from("settings")
       .select("show_prices, sale_banner, sale_banner_on, whatsapp_number")
@@ -91,6 +114,7 @@ export default async function ProductDetailPage({
           .is("deleted_at", null)
           .order("id", { ascending: true })
       : Promise.resolve({ data: null, error: null }),
+    getMedicineInfo(product.name),
   ]);
 
   if (settingsRes.error) {
@@ -111,6 +135,7 @@ export default async function ProductDetailPage({
       key={product.id}
       initialId={product.id}
       variants={variants}
+      medicineInfo={medicineInfo}
       showPrices={settingsRes.data.show_prices as boolean}
       whatsappNumber={settingsRes.data.whatsapp_number as string | null}
       saleBanner={settingsRes.data.sale_banner as string | null}
