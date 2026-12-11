@@ -6,7 +6,11 @@ import ProductDetailClient, {
   type ProductDetailItem,
 } from "../../../components/ProductDetailClient";
 import { getCachedSettings } from "../../../lib/catalogCache";
-import { PRODUCT_DETAIL_COLS } from "../../../lib/productColumns";
+import {
+  PRODUCT_DETAIL_COLS,
+  PRODUCT_DETAIL_COLS_LEGACY,
+  isMissingStockStatusError,
+} from "../../../lib/productColumns";
 import { shop } from "../../../lib/shop";
 import { supabase } from "../../../lib/supabase";
 
@@ -21,14 +25,22 @@ function parseId(raw: string): number | null {
 const getProduct = cache(async (rawId: string) => {
   const id = parseId(rawId);
   if (id === null) return null;
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("products")
     .select(PRODUCT_DETAIL_COLS)
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
+  if (isMissingStockStatusError(error?.message)) {
+    ({ data, error } = await supabase
+      .from("products")
+      .select(PRODUCT_DETAIL_COLS_LEGACY)
+      .eq("id", id)
+      .is("deleted_at", null)
+      .maybeSingle());
+  }
   if (error || !data) return null;
-  return data as ProductDetailItem;
+  return data as unknown as ProductDetailItem;
 });
 
 export async function generateMetadata({
@@ -75,22 +87,30 @@ export default async function ProductDetailPage({
   const product = await getProduct(id);
   if (!product) notFound();
 
-  const [settings, siblingsRes] = await Promise.all([
-    getCachedSettings(),
+  const loadSiblings = (cols: string) =>
     product.brand
       ? supabase
           .from("products")
-          .select(PRODUCT_DETAIL_COLS)
+          .select(cols)
           .eq("name", product.name)
           .eq("brand", product.brand)
           .is("deleted_at", null)
           .order("id", { ascending: true })
-      : Promise.resolve({ data: null, error: null }),
+      : Promise.resolve({ data: null, error: null });
+
+  const [settings, initialSiblingsRes] = await Promise.all([
+    getCachedSettings(),
+    loadSiblings(PRODUCT_DETAIL_COLS),
   ]);
+  let siblingsRes = initialSiblingsRes;
+
+  if (isMissingStockStatusError(siblingsRes.error?.message)) {
+    siblingsRes = await loadSiblings(PRODUCT_DETAIL_COLS_LEGACY);
+  }
 
   const siblingRows =
     !siblingsRes.error && siblingsRes.data && siblingsRes.data.length > 1
-      ? (siblingsRes.data as ProductDetailItem[])
+      ? (siblingsRes.data as unknown as ProductDetailItem[])
       : [product];
 
   const variants = siblingRows.some((r) => r.id === product.id)

@@ -14,6 +14,7 @@ export const looks: Record<string, Look> = {
   Dilutions: { kind: "dropper", accent: "#1e40af", tint: "#bfdbfe" },
   "Mother Tinctures": { kind: "dropper", accent: "#1f2937", tint: "#fde68a" },
   "Biochemic Tablets": { kind: "tub", accent: "#0369a1", tint: "#bae6fd" },
+  Tablets: { kind: "tub", accent: "#0369a1", tint: "#bae6fd" },
   "Ointments & Oils": { kind: "tube", accent: "#9f1239", tint: "#fecdd3" },
   "Tonics & Syrups": { kind: "tonic", accent: "#5b21b6", tint: "#ddd6fe" },
   Drops: { kind: "dropper", accent: "#0e7490", tint: "#a5f3fc" },

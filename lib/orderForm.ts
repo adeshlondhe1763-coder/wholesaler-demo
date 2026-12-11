@@ -377,9 +377,12 @@ export function buildOrderWhatsAppMessage(params: {
     const title = [it.name, it.potency].filter(Boolean).join(" ");
     const meta = [it.brand, it.packSize].filter(Boolean).join(" · ");
     const lineTotal = Math.round(it.unitPrice * it.qty * 100) / 100;
-    const qtyLine = showPrices
-      ? `   Qty: *${it.qty}* × ${rupees(it.unitPrice)}  =  *${rupees(lineTotal)}*`
-      : `   Qty: *${it.qty}*`;
+    const qtyLine =
+      showPrices && it.unitPrice > 0
+        ? `   Qty: *${it.qty}* × ${rupees(it.unitPrice)}  =  *${rupees(lineTotal)}*`
+        : showPrices
+          ? `   Qty: *${it.qty}* (Price on request)`
+          : `   Qty: *${it.qty}*`;
     return [
       `*${i + 1}. ${title}*`,
       ...(meta ? [`   ${meta}`] : []),
@@ -390,7 +393,7 @@ export function buildOrderWhatsAppMessage(params: {
 
   const summaryRows = [
     `Items      : ${items.length} (${units} ${units === 1 ? "unit" : "units"})`,
-    ...(showPrices
+    ...(showPrices && total > 0
       ? [
           ...(discount > 0
             ? [

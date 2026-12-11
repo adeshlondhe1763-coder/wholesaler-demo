@@ -17,7 +17,8 @@ import {
   type PaymentMethod,
 } from "../lib/orderForm";
 import { supabase } from "../lib/supabase";
-import { isSaleActive, rupees } from "../lib/pricing";
+import { isSaleActive, resolveStockStatus, rupees } from "../lib/pricing";
+import { isMissingStockStatusError } from "../lib/productColumns";
 import {
   MAX_CART_ITEMS,
   useCart,
@@ -158,49 +159,76 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
     let cancelled = false;
     const ids = idKey.split(",");
 
-    supabase
-      .from("products")
-      .select(
-        "id, regular_price, sale_price, sale_ends_at, in_stock, stock_qty",
-      )
-      .in("id", ids)
-      .then(({ data, error }) => {
-        if (cancelled || error || !data) return;
-        const byId = new Map(data.map((row) => [String(row.id), row]));
-        const gone = new Set<string>();
-        const updates: {
-          id: CartItem["id"];
-          unitPrice: number;
-          regularPrice: number;
-          stockQty: number | null;
-        }[] = [];
-        let priceChanged = false;
+    const fetchCartProducts = async () => {
+      type CartCheckRow = {
+        id: number | string;
+        regular_price: number;
+        sale_price: number | null;
+        sale_ends_at: string | null;
+        in_stock: boolean | null;
+        stock_status?: string | null;
+        stock_qty?: number | null;
+      };
+      const primary = await supabase
+        .from("products")
+        .select(
+          "id, regular_price, sale_price, sale_ends_at, in_stock, stock_status, stock_qty",
+        )
+        .in("id", ids);
+      let data = primary.data as CartCheckRow[] | null;
+      let error = primary.error;
+      if (isMissingStockStatusError(error?.message)) {
+        const legacy = await supabase
+          .from("products")
+          .select(
+            "id, regular_price, sale_price, sale_ends_at, in_stock, stock_qty",
+          )
+          .in("id", ids);
+        data = legacy.data as CartCheckRow[] | null;
+        error = legacy.error;
+      }
+      if (cancelled || error || !data) return;
 
-        for (const item of items) {
-          const row = byId.get(String(item.id));
-          if (!row || row.in_stock === false) {
-            gone.add(String(item.id));
-            continue;
-          }
-          const regularPrice = Number(row.regular_price);
-          const unitPrice = isSaleActive(row.sale_price, row.sale_ends_at)
-            ? Number(row.sale_price)
-            : regularPrice;
-          const stockQty = row.stock_qty ?? null;
-          if (unitPrice !== item.unitPrice) priceChanged = true;
-          if (
-            unitPrice !== item.unitPrice ||
-            regularPrice !== item.regularPrice ||
-            stockQty !== (item.stockQty ?? null)
-          ) {
-            updates.push({ id: item.id, unitPrice, regularPrice, stockQty });
-          }
+      const byId = new Map(data.map((row) => [String(row.id), row]));
+      const gone = new Set<string>();
+      const updates: {
+        id: CartItem["id"];
+        unitPrice: number;
+        regularPrice: number;
+        stockQty: number | null;
+      }[] = [];
+      let priceChanged = false;
+
+      for (const item of items) {
+        const row = byId.get(String(item.id));
+        if (
+          !row ||
+          resolveStockStatus(row.in_stock, row.stock_status, row.stock_qty) ===
+            "out_of_stock"
+        ) {
+          gone.add(String(item.id));
+          continue;
         }
+        const regularPrice = Number(row.regular_price);
+        const unitPrice = isSaleActive(row.sale_price, row.sale_ends_at)
+          ? Number(row.sale_price)
+          : regularPrice;
+        if (unitPrice !== item.unitPrice) priceChanged = true;
+        if (
+          unitPrice !== item.unitPrice ||
+          regularPrice !== item.regularPrice ||
+          item.stockQty !== null
+        ) {
+          updates.push({ id: item.id, unitPrice, regularPrice, stockQty: null });
+        }
+      }
 
-        setUnavailable(gone);
-        if (updates.length > 0) updatePrices(updates);
-        setShowPriceNotice(priceChanged);
-      });
+      setUnavailable(gone);
+      if (updates.length > 0) updatePrices(updates);
+      setShowPriceNotice(priceChanged);
+    };
+
+    void fetchCartProducts();
 
     return () => {
       cancelled = true;
@@ -209,11 +237,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   }, [idKey, updatePrices]);
 
   const available = items.filter((i) => !unavailable.has(String(i.id)));
-  const hasStockIssue =
-    unavailable.size > 0 ||
-    available.some(
-      (it) => it.stockQty != null && it.qty > it.stockQty,
-    );
+  const hasStockIssue = unavailable.size > 0;
   const units = available.reduce((s, i) => s + i.qty, 0);
   const total = r2(available.reduce((s, i) => s + i.unitPrice * i.qty, 0));
   const regularTotal = r2(
@@ -505,8 +529,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                               mr="आता उपलब्ध नाही. हे औषध तुमच्या ऑर्डरमध्ये धरलेले नाही."
                             />
                           </p>
-                        ) : (
-                          showPrices && (
+                        ) : showPrices && it.unitPrice > 0 ? (
                             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                               {off > 0 && (
                                 <span className="text-sm font-medium text-rose-600 line-through">
@@ -524,19 +547,16 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                                 </span>
                               )}
                             </p>
-                          )
-                        )}
-
-                        {!gone &&
-                          it.stockQty != null &&
-                          it.qty > it.stockQty && (
-                            <p className="mt-1 text-xs font-medium text-amber-700">
+                          ) : (
+                            <p className="mt-2 text-xs text-stone-500">
                               <T
-                                en={`Only ${it.stockQty} in stock. We’ll confirm what we can supply on WhatsApp.`}
-                                mr={`फक्त ${it.stockQty} उपलब्ध आहेत. किती देता येईल ते आम्ही WhatsApp वर कळवू.`}
+                                en="Price confirmed on WhatsApp"
+                                mr="किंमत WhatsApp वर निश्चित होईल"
                               />
                             </p>
-                          )}
+                          )
+                        }
+
                       </div>
                     </div>
 
@@ -550,7 +570,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                         />
                       )}
                       <div className="flex items-center gap-5">
-                        {!gone && showPrices && (
+                        {!gone && showPrices && it.unitPrice > 0 && (
                           <p className="text-sm text-stone-600">
                             <T en="Sub total:" mr="एकूण:" />{" "}
                             <span className="font-semibold text-stone-900">
@@ -1082,7 +1102,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
               </dt>
               <dd>{available.length}</dd>
             </div>
-            {showPrices && (
+            {showPrices && total > 0 && (
               <>
                 <div className="flex justify-between text-stone-700">
                   <dt>
@@ -1098,22 +1118,22 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                     <dd>− {rupees(saved)}</dd>
                   </div>
                 )}
-                <div className="flex justify-between text-stone-700">
-                  <dt>
-                    <T en="Delivery" mr="डिलिव्हरी" />
-                  </dt>
-                  <dd className="text-right">
-                    {form.deliveryMethod === "pickup" ? (
-                      <T en="Pickup from shop" mr="दुकानातून घेणार" />
-                    ) : form.deliveryMethod === "delivery" ? (
-                      <T en="Home delivery" mr="घरपोच डिलिव्हरी" />
-                    ) : (
-                      <T en="Confirmed on WhatsApp" mr="WhatsApp वर ठरवू" />
-                    )}
-                  </dd>
-                </div>
               </>
             )}
+            <div className="flex justify-between text-stone-700">
+              <dt>
+                <T en="Delivery" mr="डिलिव्हरी" />
+              </dt>
+              <dd className="text-right">
+                {form.deliveryMethod === "pickup" ? (
+                  <T en="Pickup from shop" mr="दुकानातून घेणार" />
+                ) : form.deliveryMethod === "delivery" ? (
+                  <T en="Home delivery" mr="घरपोच डिलिव्हरी" />
+                ) : (
+                  <T en="Confirmed on WhatsApp" mr="WhatsApp वर ठरवू" />
+                )}
+              </dd>
+            </div>
           </dl>
 
           {showPrices && saved > 0 && (
@@ -1125,7 +1145,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
             </div>
           )}
 
-          {showPrices && (
+          {showPrices && total > 0 && (
             <div className="flex items-baseline justify-between border-t border-stone-100 px-4 py-4">
               <span className="font-semibold text-stone-900">
                 <T en="Estimated total" mr="अंदाजे एकूण" />

@@ -2,7 +2,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { supabase } from "../lib/supabase";
 import { getCachedBrands, getCachedSettings } from "../lib/catalogCache";
-import { PRODUCT_CARD_COLS } from "../lib/productColumns";
+import {
+  PRODUCT_CARD_COLS,
+  PRODUCT_CARD_COLS_LEGACY,
+  isMissingStockStatusError,
+} from "../lib/productColumns";
 import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import { isSaleActive } from "../lib/pricing";
@@ -30,26 +34,39 @@ const rowItem =
 export default async function HomePage() {
   await connection();
   const nowIso = new Date().toISOString();
-  const [saleRes, newRes, brandListAll, settings] = await Promise.all([
-    supabase
-      .from("products")
-      .select(PRODUCT_CARD_COLS)
-      .is("deleted_at", null)
-      .not("sale_price", "is", null)
-      .gt("sale_ends_at", nowIso)
-      .eq("in_stock", true)
-      .order("sale_ends_at", { ascending: true })
-      .limit(40),
-    supabase
-      .from("products")
-      .select(PRODUCT_CARD_COLS)
-      .is("deleted_at", null)
-      .eq("in_stock", true)
-      .order("created_at", { ascending: false })
-      .limit(12),
+  const fetchProducts = async (cols: string) =>
+    Promise.all([
+      supabase
+        .from("products")
+        .select(cols)
+        .is("deleted_at", null)
+        .not("sale_price", "is", null)
+        .gt("sale_ends_at", nowIso)
+        .eq("in_stock", true)
+        .order("sale_ends_at", { ascending: true })
+        .limit(40),
+      supabase
+        .from("products")
+        .select(cols)
+        .is("deleted_at", null)
+        .eq("in_stock", true)
+        .order("created_at", { ascending: false })
+        .limit(12),
+    ]);
+
+  const [initialProducts, brandListAll, settings] = await Promise.all([
+    fetchProducts(PRODUCT_CARD_COLS),
     getCachedBrands(),
     getCachedSettings(),
   ]);
+  let [saleRes, newRes] = initialProducts;
+
+  if (
+    isMissingStockStatusError(saleRes.error?.message) ||
+    isMissingStockStatusError(newRes.error?.message)
+  ) {
+    [saleRes, newRes] = await fetchProducts(PRODUCT_CARD_COLS_LEGACY);
+  }
 
   if (saleRes.error)
     throw new Error(`Unable to load sale products: ${saleRes.error.message}`);
@@ -58,8 +75,8 @@ export default async function HomePage() {
 
   const showPrices = settings.show_prices;
   const brands = brandListAll.slice(0, 12);
-  const newProducts = (newRes.data ?? []) as ProductCardData[];
-  const saleProducts = ((saleRes.data ?? []) as ProductCardData[])
+  const newProducts = (newRes.data ?? []) as unknown as ProductCardData[];
+  const saleProducts = ((saleRes.data ?? []) as unknown as ProductCardData[])
     .filter((p) => isSaleActive(p.sale_price, p.sale_ends_at))
     .slice(0, 12);
 

@@ -4,10 +4,9 @@ import ProductThumb from "./ProductThumb";
 import T from "./T";
 import {
   isSaleActive,
+  resolveStockStatus,
   rupees,
   timeLeftLabel,
-  LOW_STOCK_AT,
-  STOCK_FRESH_DAYS,
 } from "../lib/pricing";
 
 export type ProductCardData = {
@@ -21,6 +20,7 @@ export type ProductCardData = {
   sale_price: number | null;
   sale_ends_at: string | null;
   in_stock: boolean | null;
+  stock_status?: string | null;
   image_url: string | null;
   stock_qty?: number | null;
   stock_updated_at?: string | null;
@@ -33,36 +33,28 @@ export default function ProductCard({
   product: ProductCardData;
   showPrices: boolean;
 }) {
-  const onSale = isSaleActive(product.sale_price, product.sale_ends_at);
+  const stockStatus = resolveStockStatus(
+    product.in_stock,
+    product.stock_status,
+    product.stock_qty,
+  );
+  const outOfStock = stockStatus === "out_of_stock";
+  const isLowStock = stockStatus === "low_stock";
+  const hasPrice = showPrices && Number(product.regular_price) > 0;
+  const onSale = hasPrice && isSaleActive(product.sale_price, product.sale_ends_at);
   const price = onSale
     ? Number(product.sale_price)
     : Number(product.regular_price);
-  const outOfStock = product.in_stock === false;
   const percentOff = onSale
     ? Math.round(
         (1 - Number(product.sale_price) / Number(product.regular_price)) * 100,
       )
     : 0;
   const endsLabel =
-    onSale && showPrices ? timeLeftLabel(product.sale_ends_at) : null;
+    onSale ? timeLeftLabel(product.sale_ends_at) : null;
   const details = [product.potency, product.pack_size]
     .filter(Boolean)
     .join(" · ");
-
-  // "Only N left" appears only when the stock number is recent and low
-  const fresh =
-    product.stock_updated_at != null &&
-    // eslint-disable-next-line react-hooks/purity
-    Date.now() - new Date(product.stock_updated_at).getTime() <
-      STOCK_FRESH_DAYS * 86400000;
-  const left =
-    !outOfStock &&
-    fresh &&
-    product.stock_qty != null &&
-    product.stock_qty > 0 &&
-    product.stock_qty <= LOW_STOCK_AT
-      ? product.stock_qty
-      : null;
 
   const detailHref = `/products/${product.id}`;
 
@@ -82,7 +74,7 @@ export default function ProductCard({
             potency={product.potency}
             compact
           />
-          {onSale && showPrices && (
+          {onSale && (
             <span className="absolute left-2 top-2 rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">
               <T en={`${percentOff}% OFF`} mr={`${percentOff}% सूट`} />
             </span>
@@ -110,17 +102,14 @@ export default function ProductCard({
       </Link>
 
       <div className="mt-auto flex flex-col px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3">
-        {left !== null && (
+        {isLowStock && (
           <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-amber-700">
             <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-amber-500" />
-            <T
-              en={left === 1 ? "Only 1 left" : `Only ${left} left`}
-              mr={left === 1 ? "फक्त 1 उरले" : `फक्त ${left} उरले`}
-            />
+            <T en="Low stock" mr="मर्यादित साठा" />
           </p>
         )}
 
-        {showPrices ? (
+        {hasPrice ? (
           <div className="mb-2">
             <p className="flex flex-wrap items-baseline gap-x-1.5 leading-tight">
               {onSale ? (
@@ -170,7 +159,7 @@ export default function ProductCard({
             regularPrice={Number(product.regular_price)}
             category={product.category}
             imageUrl={product.image_url}
-            stockQty={product.stock_qty ?? null}
+            stockQty={null}
             className="h-9 w-full rounded-lg bg-brand-700 px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-800 data-[added=true]:bg-brand-100 data-[added=true]:bg-none data-[added=true]:text-brand-900"
           />
         )}

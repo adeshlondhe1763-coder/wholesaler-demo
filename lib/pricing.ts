@@ -1,3 +1,27 @@
+export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
+
+export const STOCK_LOW_SENTINEL = 5;
+
+export function resolveStockStatus(
+  inStock: boolean | null | undefined,
+  stockStatus?: string | null,
+  stockQty?: number | null,
+): StockStatus {
+  if (
+    stockStatus === "in_stock" ||
+    stockStatus === "low_stock" ||
+    stockStatus === "out_of_stock"
+  ) {
+    return stockStatus;
+  }
+  if (inStock === false) return "out_of_stock";
+  if (stockQty != null && stockQty <= 0) return "out_of_stock";
+  if (stockQty != null && stockQty > 0 && stockQty <= STOCK_LOW_SENTINEL) {
+    return "low_stock";
+  }
+  return "in_stock";
+}
+
 export function isSaleActive(
   salePrice: number | null,
   saleEndsAt: string | null,
@@ -27,6 +51,3 @@ export function timeLeftLabel(
     ? { en: `Ends in ${days} days`, mr: `${days} दिवसांत संपते` }
     : null;
 }
-
-export const LOW_STOCK_AT = 5; // show "Only N left" at or below this number
-export const STOCK_FRESH_DAYS = 7; // ignore stock numbers older than this

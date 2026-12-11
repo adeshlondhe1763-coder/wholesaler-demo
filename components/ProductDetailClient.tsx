@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  LOW_STOCK_AT,
-  STOCK_FRESH_DAYS,
+  resolveStockStatus,
   rupees,
   timeLeftLabel,
 } from "../lib/pricing";
+import { parseProductDetails } from "../lib/productDetails";
 import AddToCartButton from "./AddToCartButton";
 import CategoryLabel from "./CategoryLabel";
 import { CartIcon, ChatIcon } from "./Icons";
@@ -27,12 +27,108 @@ export type ProductDetailItem = {
   sale_price: number | null;
   sale_ends_at: string | null;
   in_stock: boolean | null;
+  stock_status?: string | null;
   image_url: string | null;
   stock_qty: number | null;
   stock_updated_at: string | null;
   description_en?: string | null;
   description_mr?: string | null;
 };
+
+function ProductDescriptionContent({
+  text,
+  mr,
+}: {
+  text: string;
+  mr?: boolean;
+}) {
+  const parsed = parseProductDetails(text);
+  if (parsed.plain) {
+    return (
+      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-stone-700 sm:text-base">
+        {parsed.plain}
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-4 space-y-5">
+      {parsed.overview && (
+        <p className="text-sm leading-relaxed text-stone-700 sm:text-base">
+          {parsed.overview}
+        </p>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {parsed.indications && (
+          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-800">
+              {mr ? "उपयोग (Indications)" : "Indications"}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-stone-700">
+              {parsed.indications}
+            </p>
+          </div>
+        )}
+
+        {parsed.dosage.length > 0 && (
+          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-800">
+              {mr ? "मात्रा / वापर (Dosage)" : "Dosage & directions"}
+            </h3>
+            <ul className="mt-2 space-y-1.5 text-sm text-stone-700">
+              {parsed.dosage.map((d) => (
+                <li key={d} className="leading-snug">
+                  {d}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {parsed.presentation && (
+          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-800">
+              {mr ? "उपलब्ध पॅकिंग (Presentation)" : "Presentation"}
+            </h3>
+            <p className="mt-2 text-sm font-medium text-stone-800">
+              {parsed.presentation}
+            </p>
+          </div>
+        )}
+
+        {parsed.contraIndication && (
+          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-800">
+              {mr ? "सावधानता (Contra-indication)" : "Contra-indication"}
+            </h3>
+            <p className="mt-2 text-sm text-stone-700">
+              {parsed.contraIndication}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {parsed.composition.length > 0 && (
+        <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-800">
+            {mr ? "घटक (Composition)" : "Composition"}
+          </h3>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {parsed.composition.map((item) => (
+              <li
+                key={item}
+                className="rounded-lg border border-stone-200/80 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 sm:text-sm"
+              >
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 type Props = {
   initialId: number;
@@ -63,9 +159,17 @@ export default function ProductDetailClient({
   const [draft, setDraft] = useState<string | null>(null);
 
   const product = variants.find((v) => v.id === initialId) ?? variants[0];
-  const outOfStock = product.in_stock === false;
+  const stockStatus = resolveStockStatus(
+    product.in_stock,
+    product.stock_status,
+    product.stock_qty,
+  );
+  const outOfStock = stockStatus === "out_of_stock";
+  const isLowStock = stockStatus === "low_stock";
+  const hasPrice = showPrices && Number(product.regular_price) > 0;
 
   const onSale =
+    hasPrice &&
     product.sale_price !== null &&
     product.sale_ends_at !== null &&
     new Date(product.sale_ends_at).getTime() > nowMs;
@@ -81,19 +185,7 @@ export default function ProductDetailClient({
     : 0;
 
   const endsLabel =
-    onSale && showPrices ? timeLeftLabel(product.sale_ends_at) : null;
-
-  const fresh =
-    product.stock_updated_at != null &&
-    nowMs - new Date(product.stock_updated_at).getTime() <
-      STOCK_FRESH_DAYS * 86400000;
-
-  const isLowStock =
-    !outOfStock &&
-    fresh &&
-    product.stock_qty != null &&
-    product.stock_qty > 0 &&
-    product.stock_qty <= LOW_STOCK_AT;
+    onSale ? timeLeftLabel(product.sale_ends_at) : null;
 
   const descEn = product.description_en?.trim() || "";
   const descMr = product.description_mr?.trim() || "";
@@ -233,7 +325,7 @@ export default function ProductDetailClient({
           </div>
 
           <div className="mt-5 rounded-xl border border-stone-200 bg-stone-50/70 p-4">
-            {showPrices ? (
+            {hasPrice ? (
               <>
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   {onSale ? (
@@ -282,7 +374,12 @@ export default function ProductDetailClient({
               <div className="mt-2 flex flex-wrap gap-2">
                 {variants.map((v) => {
                   const active = v.id === product.id;
-                  const vOut = v.in_stock === false;
+                  const vOut =
+                    resolveStockStatus(
+                      v.in_stock,
+                      v.stock_status,
+                      v.stock_qty,
+                    ) === "out_of_stock";
                   return (
                     <Link
                       key={v.id}
@@ -369,7 +466,7 @@ export default function ProductDetailClient({
                   regularPrice={Number(product.regular_price)}
                   category={product.category}
                   imageUrl={product.image_url}
-                  stockQty={product.stock_qty}
+                  stockQty={null}
                   qty={qty}
                   className="w-full rounded-lg bg-brand-700 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800 data-[added=true]:bg-brand-100 data-[added=true]:text-brand-900"
                 />
@@ -415,13 +512,21 @@ export default function ProductDetailClient({
           >
             <T en="About this medicine" mr="या औषधाविषयी" />
           </h2>
-          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-stone-700 sm:text-base">
-            {descEn && descMr ? (
-              <T en={descEn} mr={descMr} />
-            ) : (
-              descEn || descMr
-            )}
-          </p>
+          {descEn && descMr ? (
+            <>
+              <div className="t-en">
+                <ProductDescriptionContent text={descEn} />
+              </div>
+              <div className="t-mr" lang="mr">
+                <ProductDescriptionContent text={descMr} mr />
+              </div>
+            </>
+          ) : (
+            <ProductDescriptionContent
+              text={descEn || descMr}
+              mr={!descEn && Boolean(descMr)}
+            />
+          )}
         </section>
       )}
 

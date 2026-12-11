@@ -7,7 +7,11 @@ import {
   getCachedCategories,
   getCachedSettings,
 } from "../../lib/catalogCache";
-import { PRODUCT_CARD_COLS } from "../../lib/productColumns";
+import {
+  PRODUCT_CARD_COLS,
+  PRODUCT_CARD_COLS_LEGACY,
+  isMissingStockStatusError,
+} from "../../lib/productColumns";
 import ProductCard, {
   type ProductCardData,
 } from "../../components/ProductCard";
@@ -44,6 +48,11 @@ const categoryInfo: Record<string, { dot: string; en: string; mr: string }> = {
     dot: "bg-sky-500",
     en: "Tissue-salt tablets, usually sold in 6X and 12X potencies.",
     mr: "टिश्यू-सॉल्ट गोळ्या, साधारणपणे 6X आणि 12X पोटेन्सीमध्ये मिळतात.",
+  },
+  Tablets: {
+    dot: "bg-sky-600",
+    en: "Compound homeopathic tablets formulated for specific everyday relief.",
+    mr: "विशिष्ट तक्रारींवर उपयुक्त होमिओपॅथिक गोळ्या.",
   },
   "Ointments & Oils": {
     dot: "bg-rose-500",
@@ -141,38 +150,41 @@ export default async function ProductsPage({
 
   const safeQ = q.replace(/[,()%*\\"]/g, " ").trim();
 
-  let productsQuery = supabase
-    .from("products")
-    .select(PRODUCT_CARD_COLS, { count: "exact" })
-    .is("deleted_at", null);
-  productsQuery =
-    view === "new"
-      ? productsQuery.order("created_at", { ascending: false })
-      : productsQuery.order("name");
-  if (view === "sale") {
-    productsQuery = productsQuery
-      .not("sale_price", "is", null)
-      .gt("sale_ends_at", nowIso);
-  }
-  if (safeQ) {
-    productsQuery = productsQuery.or(
-      `name.ilike.%${safeQ}%,brand.ilike.%${safeQ}%,category.ilike.%${safeQ}%`,
-    );
-  }
-  if (brand) productsQuery = productsQuery.eq("brand", brand);
-  if (category) productsQuery = productsQuery.eq("category", category);
+  const buildProductsQuery = (cols: string) => {
+    let query = supabase
+      .from("products")
+      .select(cols, { count: "exact" })
+      .is("deleted_at", null);
+    query =
+      view === "new"
+        ? query.order("created_at", { ascending: false })
+        : query.order("name");
+    if (view === "sale") {
+      query = query
+        .not("sale_price", "is", null)
+        .gt("sale_ends_at", nowIso);
+    }
+    if (safeQ) {
+      query = query.or(
+        `name.ilike.%${safeQ}%,brand.ilike.%${safeQ}%,category.ilike.%${safeQ}%`,
+      );
+    }
+    if (brand) query = query.eq("brand", brand);
+    if (category) query = query.eq("category", category);
+    return query.range(start, start + pageSize - 1);
+  };
 
   const emptyPoster = Promise.resolve({ data: null, error: null });
 
   const [
-    { data: products, error: productsError, count },
+    initialProductsRes,
     brands,
     categories,
     settings,
     { data: newestRows, error: newestError },
     { data: saleRows, error: saleError },
   ] = await Promise.all([
-    productsQuery.range(start, start + pageSize - 1),
+    buildProductsQuery(PRODUCT_CARD_COLS),
     getCachedBrands(),
     getCachedCategories(),
     getCachedSettings(),
@@ -197,8 +209,24 @@ export default async function ProductsPage({
           .limit(40),
   ]);
 
+  let {
+    data: rawProducts,
+    error: productsError,
+    count,
+  } = initialProductsRes;
+
+  if (isMissingStockStatusError(productsError?.message)) {
+    ({
+      data: rawProducts,
+      error: productsError,
+      count,
+    } = await buildProductsQuery(PRODUCT_CARD_COLS_LEGACY));
+  }
+
   if (productsError)
     throw new Error(`Unable to load products: ${productsError.message}`);
+
+  const products = (rawProducts ?? []) as unknown as ProductCardData[];
 
   // The poster is a nice extra: if its data fails to load, the page still works
   const newest = newestError ? [] : ((newestRows ?? []) as PosterItem[]);
@@ -355,7 +383,7 @@ export default async function ProductsPage({
           {products.map((product) => (
             <li key={product.id}>
               <ProductCard
-                product={product as ProductCardData}
+                product={product}
                 showPrices={settings.show_prices}
               />
             </li>

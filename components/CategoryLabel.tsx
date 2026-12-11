@@ -4,6 +4,7 @@ const categoryMr: Record<string, string> = {
   Dilutions: "डायल्युशन",
   "Mother Tinctures": "मदर टिंक्चर",
   "Biochemic Tablets": "बायोकेमिक गोळ्या",
+  Tablets: "गोळ्या",
   "Ointments & Oils": "मलम व तेल",
   "Tonics & Syrups": "टॉनिक व सिरप",
   Drops: "ड्रॉप्स",
