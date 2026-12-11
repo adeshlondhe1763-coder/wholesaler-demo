@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { LOW_STOCK_AT } from "../../lib/pricing";
+import {
+  resolveStockStatus,
+  STOCK_LOW_SENTINEL,
+} from "../../lib/pricing";
+import { isMissingStockStatusError } from "../../lib/productColumns";
 import {
   Badge,
   Card,
@@ -14,7 +18,14 @@ import {
   btn,
 } from "../../components/admin/ui";
 
-type LowRow = { id: number; name: string; brand: string; stock_qty: number };
+type LowRow = {
+  id: number;
+  name: string;
+  brand: string;
+  in_stock: boolean;
+  stock_status?: string | null;
+  stock_qty: number | null;
+};
 type Offer = {
   id: number;
   name: string;
@@ -48,44 +59,72 @@ export default function Dashboard() {
     (async () => {
       const now = new Date().toISOString();
       const head = { count: "exact" as const, head: true };
-      const res = await Promise.all([
-        supabase.from("products").select("id", head).is("deleted_at", null),
-        supabase
-          .from("products")
-          .select("id", head)
-          .is("deleted_at", null)
-          .eq("in_stock", false),
-        supabase
-          .from("products")
-          .select("id", head)
-          .is("deleted_at", null)
-          .not("stock_qty", "is", null)
-          .lte("stock_qty", LOW_STOCK_AT),
-        supabase
-          .from("sales_overview")
-          .select("id", head)
-          .is("ended_at", null)
-          .gt("ends_at", now),
-        supabase
-          .from("products")
-          .select("id", head)
-          .not("deleted_at", "is", null),
-        supabase
-          .from("products")
-          .select("id, name, brand, stock_qty")
-          .is("deleted_at", null)
-          .not("stock_qty", "is", null)
-          .lte("stock_qty", LOW_STOCK_AT)
-          .order("stock_qty", { ascending: true })
-          .limit(6),
-        supabase
-          .from("sales_overview")
-          .select("id, name, percent, ends_at, product_count")
-          .is("ended_at", null)
-          .gt("ends_at", now)
-          .order("ends_at", { ascending: true })
-          .limit(5),
-      ]);
+      const fetchStats = (useStockStatusCol: boolean) =>
+        Promise.all([
+          supabase.from("products").select("id", head).is("deleted_at", null),
+          useStockStatusCol
+            ? supabase
+                .from("products")
+                .select("id", head)
+                .is("deleted_at", null)
+                .eq("stock_status", "out_of_stock")
+            : supabase
+                .from("products")
+                .select("id", head)
+                .is("deleted_at", null)
+                .eq("in_stock", false),
+          useStockStatusCol
+            ? supabase
+                .from("products")
+                .select("id", head)
+                .is("deleted_at", null)
+                .eq("stock_status", "low_stock")
+            : supabase
+                .from("products")
+                .select("id", head)
+                .is("deleted_at", null)
+                .eq("in_stock", true)
+                .not("stock_qty", "is", null)
+                .gt("stock_qty", 0)
+                .lte("stock_qty", STOCK_LOW_SENTINEL),
+          supabase
+            .from("sales_overview")
+            .select("id", head)
+            .is("ended_at", null)
+            .gt("ends_at", now),
+          supabase
+            .from("products")
+            .select("id", head)
+            .not("deleted_at", "is", null),
+          useStockStatusCol
+            ? supabase
+                .from("products")
+                .select("id, name, brand, in_stock, stock_status, stock_qty")
+                .is("deleted_at", null)
+                .in("stock_status", ["low_stock", "out_of_stock"])
+                .order("stock_status", { ascending: false })
+                .limit(6)
+            : supabase
+                .from("products")
+                .select("id, name, brand, in_stock, stock_qty")
+                .is("deleted_at", null)
+                .or(
+                  `in_stock.eq.false,and(stock_qty.not.is.null,stock_qty.lte.${STOCK_LOW_SENTINEL})`,
+                )
+                .limit(6),
+          supabase
+            .from("sales_overview")
+            .select("id, name, percent, ends_at, product_count")
+            .is("ended_at", null)
+            .gt("ends_at", now)
+            .order("ends_at", { ascending: true })
+            .limit(5),
+        ]);
+
+      let res = await fetchStats(true);
+      if (res.some((r) => isMissingStockStatusError(r.error?.message))) {
+        res = await fetchStats(false);
+      }
       if (cancelled) return;
       const failed = res.find((r) => r.error);
       if (failed?.error) {
@@ -147,7 +186,7 @@ export default function Dashboard() {
         <Stat
           label="Needs restocking"
           value={data?.low ?? null}
-          hint={`${LOW_STOCK_AT} or fewer, where stock is tracked`}
+          hint="Marked as Low stock"
           icon="box"
           tone="amber"
           href="/admin/products"
@@ -164,7 +203,7 @@ export default function Dashboard() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card
           title="Running low"
-          description="Products with tracked stock at or below the alert level"
+          description="Products marked Low stock or Out of stock"
           flush
         >
           {!data ? (
@@ -172,34 +211,41 @@ export default function Dashboard() {
           ) : data.lowRows.length === 0 ? (
             <Empty
               title="Nothing is running low"
-              text="Products with a stock number of 5 or fewer appear here."
+              text="Products set to Low stock or Out of stock appear here."
             />
           ) : (
             <ul className="divide-y divide-stone-100">
-              {data.lowRows.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-center justify-between gap-3 px-5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-stone-900">
-                      {r.name}
-                    </p>
-                    <p className="text-xs text-stone-500">{r.brand}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Badge tone={r.stock_qty === 0 ? "red" : "amber"}>
-                      {r.stock_qty === 0 ? "Out" : `${r.stock_qty} left`}
-                    </Badge>
-                    <Link
-                      href={`/admin/products/${r.id}/edit`}
-                      className={btn.small}
-                    >
-                      Update
-                    </Link>
-                  </div>
-                </li>
-              ))}
+              {data.lowRows.map((r) => {
+                const st = resolveStockStatus(
+                  r.in_stock,
+                  r.stock_status,
+                  r.stock_qty,
+                );
+                return (
+                  <li
+                    key={r.id}
+                    className="flex items-center justify-between gap-3 px-5 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-stone-900">
+                        {r.name}
+                      </p>
+                      <p className="text-xs text-stone-500">{r.brand}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Badge tone={st === "out_of_stock" ? "red" : "amber"}>
+                        {st === "out_of_stock" ? "Out of stock" : "Low stock"}
+                      </Badge>
+                      <Link
+                        href={`/admin/products/${r.id}/edit`}
+                        className={btn.small}
+                      >
+                        Update
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Card>

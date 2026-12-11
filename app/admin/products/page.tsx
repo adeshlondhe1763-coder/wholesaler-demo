@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { refreshCatalogFacets } from "../../../lib/revalidate";
 import { supabase } from "../../../lib/supabase";
-import { LOW_STOCK_AT, rupees } from "../../../lib/pricing";
+import {
+  resolveStockStatus,
+  rupees,
+  type StockStatus,
+} from "../../../lib/pricing";
+import { isMissingStockStatusError } from "../../../lib/productColumns";
 import Confirm from "../../../components/admin/Confirm";
 import {
   Alert,
@@ -13,7 +18,6 @@ import {
   Empty,
   Icon,
   PageHeader,
-  Toggle,
   btn,
   field,
 } from "../../../components/admin/ui";
@@ -29,13 +33,15 @@ type Row = {
   sale_price: number | null;
   sale_ends_at: string | null;
   in_stock: boolean;
+  stock_status?: string | null;
   stock_qty: number | null;
   image_url: string | null;
 };
 
 const PAGE = 25;
-const cols =
+const colsLegacy =
   "id, name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, stock_qty, image_url";
+const colsWithStatus = `${colsLegacy}, stock_status`;
 const statuses = [
   ["all", "All products"],
   ["in", "In stock"],
@@ -52,66 +58,71 @@ function offerActive(r: Row) {
   );
 }
 
-function StockCell({
+function StockSelect({
   row,
   onSaved,
+  onError,
 }: {
   row: Row;
   onSaved: (patch: Partial<Row> & { id: number }) => void;
+  onError: (msg: string) => void;
 }) {
-  const [val, setVal] = useState(
-    row.stock_qty === null ? "" : String(row.stock_qty),
+  const current = resolveStockStatus(
+    row.in_stock,
+    row.stock_status,
+    row.stock_qty,
   );
-  const [state, setState] = useState<"idle" | "saving" | "error">("idle");
+  const [saving, setSaving] = useState(false);
 
-  async function commit() {
-    const trimmed = val.trim();
-    const next = trimmed === "" ? null : Math.floor(Number(trimmed));
-    if (next !== null && (!Number.isFinite(next) || next < 0)) {
-      setVal(row.stock_qty === null ? "" : String(row.stock_qty));
-      return;
-    }
-    if (next === row.stock_qty) return;
-    setState("saving");
-    const { data, error } = await supabase
+  async function onChange(next: StockStatus) {
+    if (next === current) return;
+    setSaving(true);
+    const patchObj: Record<string, unknown> = {
+      stock_status: next,
+      in_stock: next !== "out_of_stock",
+      stock_qty: next === "out_of_stock" ? 0 : next === "low_stock" ? 1 : null,
+    };
+    onSaved({
+      id: row.id,
+      stock_status: next,
+      in_stock: next !== "out_of_stock",
+      stock_qty: patchObj.stock_qty as number | null,
+    });
+    let { error } = await supabase
       .from("products")
-      .update({ stock_qty: next })
-      .eq("id", row.id)
-      .select("id, stock_qty, in_stock")
-      .single();
-    if (error || !data) {
-      setState("error");
-      return;
+      .update(patchObj)
+      .eq("id", row.id);
+    if (error && isMissingStockStatusError(error.message)) {
+      delete patchObj.stock_status;
+      ({ error } = await supabase
+        .from("products")
+        .update(patchObj)
+        .eq("id", row.id));
     }
-    setState("idle");
-    onSaved(data as Partial<Row> & { id: number });
+    setSaving(false);
+    if (error) {
+      onSaved({
+        id: row.id,
+        stock_status: row.stock_status ?? current,
+        in_stock: row.in_stock,
+        stock_qty: row.stock_qty,
+      });
+      onError(error.message);
+    }
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <input
-        className={`w-20 rounded-md border px-2 py-1 text-sm tabular-nums outline-none focus:ring-2 focus:ring-brand-600/20 ${
-          state === "error"
-            ? "border-rose-400"
-            : "border-stone-300 focus:border-brand-600"
-        }`}
-        inputMode="numeric"
-        placeholder="—"
-        aria-label={`Stock for ${row.name}`}
-        value={val}
-        onChange={(e) => setVal(e.target.value.replace(/\D/g, "").slice(0, 6))}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        }}
-      />
-      {state === "saving" && (
-        <span className="text-xs text-stone-500">Saving…</span>
-      )}
-      {state === "error" && (
-        <span className="text-xs text-rose-600">Not saved</span>
-      )}
-    </div>
+    <select
+      className="rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 disabled:opacity-60"
+      aria-label={`Stock status for ${row.name}`}
+      value={current}
+      disabled={saving}
+      onChange={(e) => onChange(e.target.value as StockStatus)}
+    >
+      <option value="in_stock">In stock</option>
+      <option value="low_stock">Low stock</option>
+      <option value="out_of_stock">Out of stock</option>
+    </select>
   );
 }
 
@@ -152,35 +163,50 @@ export default function ProductsAdmin() {
     const id = ++reqId.current;
     setLoading(true);
     setError(null);
-    let query = supabase
-      .from("products")
-      .select(cols, { count: "exact" })
-      .is("deleted_at", null)
-      .order("name");
-    const safe = q.replace(/[,()%*\\"]/g, " ").trim();
-    if (safe)
-      query = query.or(
-        `name.ilike.%${safe}%,brand.ilike.%${safe}%,marg_code.ilike.%${safe}%`,
-      );
-    if (category) query = query.eq("category", category);
-    if (status === "in") query = query.eq("in_stock", true);
-    if (status === "out") query = query.eq("in_stock", false);
-    if (status === "low")
-      query = query.not("stock_qty", "is", null).lte("stock_qty", LOW_STOCK_AT);
-    if (status === "offer")
-      query = query
-        .not("sale_price", "is", null)
-        .gt("sale_ends_at", new Date().toISOString());
-    const from = (page - 1) * PAGE;
-    const {
-      data,
-      count,
-      error: err,
-    } = await query.range(from, from + PAGE - 1);
+    const buildQuery = (useStockStatusCol: boolean) => {
+      let query = supabase
+        .from("products")
+        .select(useStockStatusCol ? colsWithStatus : colsLegacy, {
+          count: "exact",
+        })
+        .is("deleted_at", null)
+        .order("name");
+      const safe = q.replace(/[,()%*\\"]/g, " ").trim();
+      if (safe)
+        query = query.or(
+          `name.ilike.%${safe}%,brand.ilike.%${safe}%,marg_code.ilike.%${safe}%`,
+        );
+      if (category) query = query.eq("category", category);
+      if (useStockStatusCol) {
+        if (status === "in") query = query.eq("stock_status", "in_stock");
+        if (status === "low") query = query.eq("stock_status", "low_stock");
+        if (status === "out") query = query.eq("stock_status", "out_of_stock");
+      } else {
+        if (status === "in") query = query.eq("in_stock", true);
+        if (status === "out") query = query.eq("in_stock", false);
+        if (status === "low")
+          query = query
+            .eq("in_stock", true)
+            .not("stock_qty", "is", null)
+            .gt("stock_qty", 0)
+            .lte("stock_qty", 5);
+      }
+      if (status === "offer")
+        query = query
+          .not("sale_price", "is", null)
+          .gt("sale_ends_at", new Date().toISOString());
+      const from = (page - 1) * PAGE;
+      return query.range(from, from + PAGE - 1);
+    };
+
+    let { data, count, error: err } = await buildQuery(true);
+    if (err && isMissingStockStatusError(err.message)) {
+      ({ data, count, error: err } = await buildQuery(false));
+    }
     if (id !== reqId.current) return;
     if (err) setError(err.message);
     else {
-      setRows((data ?? []) as Row[]);
+      setRows((data ?? []) as unknown as Row[]);
       setTotal(count ?? 0);
     }
     setLoading(false);
@@ -192,18 +218,6 @@ export default function ProductsAdmin() {
 
   function patch(p: Partial<Row> & { id: number }) {
     setRows((rs) => rs.map((r) => (r.id === p.id ? { ...r, ...p } : r)));
-  }
-
-  async function toggleStock(row: Row, next: boolean) {
-    patch({ id: row.id, in_stock: next });
-    const { error: err } = await supabase
-      .from("products")
-      .update({ in_stock: next })
-      .eq("id", row.id);
-    if (err) {
-      patch({ id: row.id, in_stock: row.in_stock });
-      setError(err.message);
-    }
   }
 
   async function moveToBin() {
@@ -300,9 +314,8 @@ export default function ProductsAdmin() {
               <tr>
                 <th className="px-4 py-3">Product</th>
                 <th className="px-4 py-3">Price</th>
-                <th className="px-4 py-3">Stock</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Available</th>
+                <th className="px-4 py-3">Stock status</th>
+                <th className="px-4 py-3">Update stock</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -311,10 +324,11 @@ export default function ProductsAdmin() {
             >
               {rows.map((r) => {
                 const onOffer = offerActive(r);
-                const low =
-                  r.stock_qty !== null &&
-                  r.stock_qty > 0 &&
-                  r.stock_qty <= LOW_STOCK_AT;
+                const stockState = resolveStockStatus(
+                  r.in_stock,
+                  r.stock_status,
+                  r.stock_qty,
+                );
                 return (
                   <tr key={r.id} className="hover:bg-stone-50/60">
                     <td className="px-4 py-3">
@@ -363,26 +377,19 @@ export default function ProductsAdmin() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <StockCell
-                        key={`${r.id}-${r.stock_qty}`}
-                        row={r}
-                        onSaved={patch}
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      {!r.in_stock ? (
+                      {stockState === "out_of_stock" ? (
                         <Badge tone="red">Out of stock</Badge>
-                      ) : low ? (
+                      ) : stockState === "low_stock" ? (
                         <Badge tone="amber">Low stock</Badge>
                       ) : (
                         <Badge tone="green">In stock</Badge>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <Toggle
-                        checked={r.in_stock}
-                        onChange={(v) => toggleStock(r, v)}
-                        label={`${r.name} available`}
+                      <StockSelect
+                        row={r}
+                        onSaved={patch}
+                        onError={setError}
                       />
                     </td>
                     <td className="px-4 py-3">

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
+import { resolveStockStatus, type StockStatus } from "../../lib/pricing";
+import { isMissingStockStatusError } from "../../lib/productColumns";
 import {
   compressProductImage,
   deleteProductImageByPath,
@@ -13,7 +15,7 @@ import {
 import { refreshCatalogFacets } from "../../lib/revalidate";
 import { supabase } from "../../lib/supabase";
 import Confirm from "./Confirm";
-import { Alert, Card, Field, Icon, PageHeader, Toggle, btn, field } from "./ui";
+import { Alert, Card, Field, Icon, PageHeader, btn, field } from "./ui";
 
 type Form = {
   name: string;
@@ -24,9 +26,8 @@ type Form = {
   regular_price: string;
   sale_price: string;
   sale_ends_at: string;
-  stock_qty: string;
   marg_code: string;
-  in_stock: boolean;
+  stock_status: StockStatus;
   image_url: string;
   description_en: string;
   description_mr: string;
@@ -41,9 +42,8 @@ const blank: Form = {
   regular_price: "",
   sale_price: "",
   sale_ends_at: "",
-  stock_qty: "",
   marg_code: "",
-  in_stock: true,
+  stock_status: "in_stock",
   image_url: "",
   description_en: "",
   description_mr: "",
@@ -175,12 +175,12 @@ export default function ProductEditor({ productId }: { productId?: number }) {
             data.regular_price === null ? "" : String(data.regular_price),
           sale_price: data.sale_price === null ? "" : String(data.sale_price),
           sale_ends_at: toLocalInput(data.sale_ends_at),
-          stock_qty:
-            data.stock_qty === null || data.stock_qty === undefined
-              ? ""
-              : String(data.stock_qty),
           marg_code: data.marg_code ?? "",
-          in_stock: data.in_stock !== false,
+          stock_status: resolveStockStatus(
+            data.in_stock,
+            data.stock_status,
+            data.stock_qty,
+          ),
           image_url: data.image_url ?? "",
           description_en: data.description_en ?? "",
           description_mr: data.description_mr ?? "",
@@ -253,11 +253,6 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       if (changed && end <= Date.now())
         return "The sale end time must be in the future.";
     }
-    if (f.stock_qty.trim()) {
-      const q = Number(f.stock_qty);
-      if (!Number.isInteger(q) || q < 0)
-        return "Stock must be a whole number, 0 or more.";
-    }
     return null;
   }
 
@@ -313,9 +308,15 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       regular_price: Number(f.regular_price),
       sale_price: salePrice,
       sale_ends_at: saleEnd,
-      stock_qty: f.stock_qty.trim() ? Math.floor(Number(f.stock_qty)) : null,
+      stock_status: f.stock_status,
+      stock_qty:
+        f.stock_status === "out_of_stock"
+          ? 0
+          : f.stock_status === "low_stock"
+            ? 1
+            : null,
       marg_code: f.marg_code.trim() || null,
-      in_stock: f.in_stock,
+      in_stock: f.stock_status !== "out_of_stock",
       image_url: finalImageUrl,
     };
 
@@ -326,6 +327,10 @@ export default function ProductEditor({ productId }: { productId?: number }) {
 
     if (isNew) {
       let { error: err } = await supabase.from("products").insert(payload);
+      if (err && isMissingStockStatusError(err.message)) {
+        delete payload.stock_status;
+        ({ error: err } = await supabase.from("products").insert(payload));
+      }
       if (err && isMissingDescColumn(err.message) && !hasDescInput) {
         delete payload.description_en;
         delete payload.description_mr;
@@ -355,6 +360,13 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       .from("products")
       .update(payload)
       .eq("id", productId);
+    if (err && isMissingStockStatusError(err.message)) {
+      delete payload.stock_status;
+      ({ error: err } = await supabase
+        .from("products")
+        .update(payload)
+        .eq("id", productId));
+    }
     if (err && isMissingDescColumn(err.message) && !hasDescInput) {
       delete payload.description_en;
       delete payload.description_mr;
@@ -571,24 +583,36 @@ export default function ProductEditor({ productId }: { productId?: number }) {
 
           <Card
             title="Inventory"
-            description="When a stock number is entered, availability follows it automatically"
+            description="Choose one of three availability states shown to customers"
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Stock quantity"
-                hint="Leave empty if you do not track stock for this item"
-              >
-                <input
-                  className={field}
-                  inputMode="numeric"
-                  value={f.stock_qty}
-                  onChange={(e) =>
-                    set(
-                      "stock_qty",
-                      e.target.value.replace(/\D/g, "").slice(0, 6),
-                    )
-                  }
-                />
+              <Field label="Stock status">
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ["in_stock", "In stock", "border-emerald-600 bg-emerald-50 text-emerald-800"],
+                      ["low_stock", "Low stock", "border-amber-500 bg-amber-50 text-amber-800"],
+                      ["out_of_stock", "Out of stock", "border-rose-500 bg-rose-50 text-rose-800"],
+                    ] as const
+                  ).map(([val, label, activeCls]) => {
+                    const active = f.stock_status === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => set("stock_status", val)}
+                        aria-pressed={active}
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                          active
+                            ? activeCls
+                            : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
               </Field>
               <Field
                 label="Marg item code"
@@ -601,21 +625,6 @@ export default function ProductEditor({ productId }: { productId?: number }) {
                   maxLength={60}
                 />
               </Field>
-            </div>
-            <div className="mt-5 flex items-center justify-between rounded-lg bg-stone-50 px-4 py-3">
-              <div>
-                <p className="text-sm font-medium text-stone-900">
-                  Available to order
-                </p>
-                <p className="text-xs text-stone-500">
-                  Turn off to show the product as out of stock
-                </p>
-              </div>
-              <Toggle
-                checked={f.in_stock}
-                onChange={(v) => set("in_stock", v)}
-                label="Available to order"
-              />
             </div>
           </Card>
         </div>
