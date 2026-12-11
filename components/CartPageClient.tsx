@@ -2,6 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import {
+  buildOrderInsertPayload,
+  buildOrderWhatsAppMessage,
+  digitsOnly,
+  emptyOrderForm,
+  loadSavedCustomerForm,
+  saveCustomerForm,
+  validateOrderForm,
+  type CustomerType,
+  type DeliveryMethod,
+  type OrderCustomerForm,
+  type OutOfStockPref,
+  type PaymentMethod,
+} from "../lib/orderForm";
 import { supabase } from "../lib/supabase";
 import { isSaleActive, rupees } from "../lib/pricing";
 import { MAX_CART_ITEMS, useCart, type CartItem } from "./CartProvider";
@@ -86,45 +100,31 @@ function QtyControl({
   );
 }
 
-// The message that arrives on the shop's WhatsApp stays in English
-function buildMessage(
-  items: CartItem[],
-  name: string,
-  phone: string,
-  showPrices: boolean,
-  total: number,
-) {
-  const lines = items.map((it, i) => {
-    const title = [it.name, it.potency].filter(Boolean).join(" ");
-    const meta = [it.packSize, it.brand].filter(Boolean).join(", ");
-    const base = `${i + 1}. ${title}${meta ? ` (${meta})` : ""} x ${it.qty}`;
-    return showPrices ? `${base} @ ${rupees(it.unitPrice)}` : base;
-  });
-
-  return [
-    "New order enquiry — Suman Homeo Pharmacy",
-    `Name: ${name.trim()}`,
-    `Phone: ${phone.trim()}`,
-    "",
-    "Items:",
-    ...lines,
-    ...(showPrices
-      ? [
-          "",
-          `Approx total: ${rupees(total)}`,
-          "(Prices indicative, subject to confirmation)",
-        ]
-      : []),
-  ].join("\n");
-}
-
 export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   const lang = useLang();
   const { items, setQty, removeItem, clear, updatePrices } = useCart();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [form, setForm] = useState<OrderCustomerForm>(emptyOrderForm);
+  const [touched, setTouched] = useState<
+    Partial<Record<keyof OrderCustomerForm, boolean>>
+  >({});
   const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
   const [showPriceNotice, setShowPriceNotice] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<ReactNode>(null);
+  const [fallbackWaUrl, setFallbackWaUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      const saved = loadSavedCustomerForm();
+      if (active && Object.keys(saved).length > 0) {
+        setForm((prev) => ({ ...prev, ...saved }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const idKey = items.map((i) => String(i.id)).join(",");
 
@@ -185,6 +185,11 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   }, [idKey, updatePrices]);
 
   const available = items.filter((i) => !unavailable.has(String(i.id)));
+  const hasStockIssue =
+    unavailable.size > 0 ||
+    available.some(
+      (it) => it.stockQty != null && it.qty > it.stockQty,
+    );
   const units = available.reduce((s, i) => s + i.qty, 0);
   const total = r2(available.reduce((s, i) => s + i.unitPrice * i.qty, 0));
   const regularTotal = r2(
@@ -196,48 +201,125 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   const saved = r2(Math.max(0, regularTotal - total));
 
   const number = (whatsappNumber ?? "").replace(/\D/g, "");
-  const nameOk = name.trim().length > 0;
-  const phoneDigits = phone.replace(/\D/g, "");
-  const phoneOk = phoneDigits.length >= 10 && phoneDigits.length <= 15;
+  const errors = validateOrderForm(form);
+  const formValid = Object.keys(errors).length === 0;
   const canSend =
-    available.length > 0 && nameOk && phoneOk && number.length > 0;
+    available.length > 0 && formValid && number.length > 0 && !submitting;
 
-  function send() {
-    if (!canSend) return;
-    const text = buildMessage(available, name, phone, showPrices, total);
-    window.open(
-      `https://wa.me/${number}?text=${encodeURIComponent(text)}`,
-      "_blank",
-      "noopener",
-    );
+  function patchForm(patch: Partial<OrderCustomerForm>) {
+    setForm((prev) => {
+      const next = { ...prev, ...patch };
+      saveCustomerForm(next);
+      return next;
+    });
+    setSubmitError(null);
+    setFallbackWaUrl(null);
   }
 
-  const field =
-    "mt-1 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-stone-900";
+  function touch<K extends keyof OrderCustomerForm>(k: K) {
+    setTouched((prev) => (prev[k] ? prev : { ...prev, [k]: true }));
+  }
 
+  function selectDelivery(method: Exclude<DeliveryMethod, "">) {
+    let nextPayment = form.paymentMethod;
+    if (method === "pickup" && (nextPayment === "cod" || nextPayment === "upi_delivery")) {
+      nextPayment = "";
+    }
+    if (method === "delivery" && nextPayment === "pay_at_shop") {
+      nextPayment = "";
+    }
+    touch("deliveryMethod");
+    patchForm({ deliveryMethod: method, paymentMethod: nextPayment });
+  }
+
+  async function send() {
+    if (!canSend) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    setFallbackWaUrl(null);
+    saveCustomerForm(form);
+
+    try {
+      const payload = buildOrderInsertPayload({
+        items: available,
+        regularTotal,
+        estimatedTotal: total,
+        saved,
+        units,
+        showPrices,
+        hasStockIssue,
+        lang,
+        form,
+      });
+
+      const { error } = await supabase.from("orders").insert(payload);
+      if (error) {
+        if (
+          error.message.includes("schema cache") ||
+          error.message.includes("does not exist")
+        ) {
+          setSubmitError(
+            <T
+              en="Could not save order: the orders table migration has not been run yet."
+              mr="ऑर्डर सेव्ह होऊ शकली नाही: orders टेबल तयार केलेले नाही."
+            />,
+          );
+        } else {
+          setSubmitError(error.message);
+        }
+        setSubmitting(false);
+        return;
+      }
+
+      const text = buildOrderWhatsAppMessage({
+        items: available,
+        form,
+        showPrices,
+        total,
+        hasStockIssue,
+      });
+      const waUrl = `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+      setSubmitting(false);
+      const win = window.open(waUrl, "_blank", "noopener");
+      if (!win) setFallbackWaUrl(waUrl);
+    } catch {
+      setSubmitError(
+        <T
+          en="Could not save your order. Check your connection and try again."
+          mr="ऑर्डर सेव्ह होऊ शकली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा."
+        />,
+      );
+      setSubmitting(false);
+    }
+  }
+
+  const fieldCls = (hasErr?: boolean) =>
+    `mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:ring-2 focus:ring-brand-600/20 ${
+      hasErr
+        ? "border-rose-400 focus:border-rose-500"
+        : "border-stone-300 focus:border-brand-600"
+    }`;
+
+  const firstError = Object.values(errors)[0];
   let hint: ReactNode = null;
-  if (number && !canSend) {
-    if (available.length === 0)
+  if (number && !formValid) {
+    if (available.length === 0) {
       hint = (
         <T
           en="Add an available item to place an order."
           mr="ऑर्डर देण्यासाठी उपलब्ध औषध टाका."
         />
       );
-    else if (!nameOk)
-      hint = (
-        <T
-          en="Enter your name to send your order."
-          mr="ऑर्डर पाठवण्यासाठी तुमचे नाव लिहा."
-        />
-      );
-    else if (!phoneOk)
-      hint = (
-        <T
-          en="Enter a valid phone number to send your order."
-          mr="ऑर्डर पाठवण्यासाठी योग्य फोन नंबर लिहा."
-        />
-      );
+    } else if (firstError) {
+      hint = <T en={firstError.en} mr={firstError.mr} />;
+    }
+  } else if (number && available.length === 0) {
+    hint = (
+      <T
+        en="Add an available item to place an order."
+        mr="ऑर्डर देण्यासाठी उपलब्ध औषध टाका."
+      />
+    );
   }
 
   if (items.length === 0) {
@@ -448,30 +530,477 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
             </h2>
             <p className="mt-1 text-sm text-stone-500">
               <T
-                en="So we know who to reply to on WhatsApp."
-                mr="WhatsApp वर कोणाला उत्तर द्यायचे ते कळावे म्हणून."
+                en="We remember these details on this device for your next order."
+                mr="पुढच्या ऑर्डरसाठी ही माहिती या डिव्हाइसवर लक्षात ठेवली जाते."
               />
             </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+
+            <div className="mt-5 space-y-5">
+              {/* Name, Phone, Alternate phone */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-medium text-stone-700">
+                  <T en="Your name *" mr="तुमचे नाव *" />
+                  <input
+                    className={fieldCls(touched.name && !!errors.name)}
+                    value={form.name}
+                    onChange={(e) => patchForm({ name: e.target.value })}
+                    onBlur={() => touch("name")}
+                    aria-invalid={touched.name && !!errors.name}
+                    maxLength={80}
+                    autoComplete="name"
+                    required
+                  />
+                  {touched.name && errors.name && (
+                    <span
+                      role="alert"
+                      className="mt-1 block text-xs text-rose-700"
+                    >
+                      <T en={errors.name.en} mr={errors.name.mr} />
+                    </span>
+                  )}
+                </label>
+
+                <label className="block text-sm font-medium text-stone-700">
+                  <T en="Phone number (10 digits) *" mr="फोन नंबर (10 अंकी) *" />
+                  <input
+                    className={fieldCls(touched.phone && !!errors.phone)}
+                    value={form.phone}
+                    onChange={(e) =>
+                      patchForm({ phone: digitsOnly(e.target.value, 10) })
+                    }
+                    onBlur={() => touch("phone")}
+                    aria-invalid={touched.phone && !!errors.phone}
+                    maxLength={10}
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    placeholder="9876543210"
+                    required
+                  />
+                  {touched.phone && errors.phone && (
+                    <span
+                      role="alert"
+                      className="mt-1 block text-xs text-rose-700"
+                    >
+                      <T en={errors.phone.en} mr={errors.phone.mr} />
+                    </span>
+                  )}
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-medium text-stone-700">
+                  <T
+                    en="Alternate phone (optional)"
+                    mr="पर्यायी फोन नंबर (ऐच्छिक)"
+                  />
+                  <input
+                    className={fieldCls(touched.altPhone && !!errors.altPhone)}
+                    value={form.altPhone}
+                    onChange={(e) =>
+                      patchForm({ altPhone: digitsOnly(e.target.value, 10) })
+                    }
+                    onBlur={() => touch("altPhone")}
+                    aria-invalid={touched.altPhone && !!errors.altPhone}
+                    maxLength={10}
+                    inputMode="numeric"
+                    placeholder="9876543210"
+                  />
+                  {touched.altPhone && errors.altPhone && (
+                    <span
+                      role="alert"
+                      className="mt-1 block text-xs text-rose-700"
+                    >
+                      <T en={errors.altPhone.en} mr={errors.altPhone.mr} />
+                    </span>
+                  )}
+                </label>
+
+                {/* Customer type (optional) */}
+                <fieldset>
+                  <legend className="text-sm font-medium text-stone-700">
+                    <T en="Customer type (optional)" mr="ग्राहक प्रकार (ऐच्छिक)" />
+                  </legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["customer", "Customer", "ग्राहक"],
+                        ["doctor", "Doctor", "डॉक्टर"],
+                        ["retailer", "Medical retailer", "मेडिकल दुकानदार"],
+                      ] as [Exclude<CustomerType, "">, string, string][]
+                    ).map(([val, en, mr]) => {
+                      const active = form.customerType === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            patchForm({
+                              customerType: active ? "" : val,
+                              ...(active || val === "customer"
+                                ? { gstNumber: "" }
+                                : {}),
+                            })
+                          }
+                          className={`rounded-full border px-3.5 py-1.5 text-xs font-medium ${
+                            active
+                              ? "border-brand-700 bg-brand-700 text-white"
+                              : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
+                          }`}
+                        >
+                          <T en={en} mr={mr} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              </div>
+
+              {(form.customerType === "doctor" ||
+                form.customerType === "retailer") && (
+                <label className="block max-w-sm text-sm font-medium text-stone-700">
+                  <T en="GST number (optional)" mr="GST नंबर (ऐच्छिक)" />
+                  <input
+                    className={fieldCls(
+                      touched.gstNumber && !!errors.gstNumber,
+                    )}
+                    value={form.gstNumber}
+                    onChange={(e) =>
+                      patchForm({
+                        gstNumber: e.target.value
+                          .toUpperCase()
+                          .replace(/[^0-9A-Z]/g, "")
+                          .slice(0, 15),
+                      })
+                    }
+                    onBlur={() => touch("gstNumber")}
+                    aria-invalid={touched.gstNumber && !!errors.gstNumber}
+                    maxLength={15}
+                    placeholder="27ABCDE1234F1Z5"
+                  />
+                  {touched.gstNumber && errors.gstNumber && (
+                    <span
+                      role="alert"
+                      className="mt-1 block text-xs text-rose-700"
+                    >
+                      <T en={errors.gstNumber.en} mr={errors.gstNumber.mr} />
+                    </span>
+                  )}
+                </label>
+              )}
+
+              {/* Delivery method (required radio) */}
+              <fieldset>
+                <legend className="text-sm font-medium text-stone-700">
+                  <T en="Delivery method *" mr="डिलिव्हरी पद्धत *" />
+                </legend>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      [
+                        "pickup",
+                        "Pickup from shop",
+                        "दुकानातून घेणार",
+                        "Collect directly from Suman Homeo Pharmacy",
+                        "थेट फार्मसीमधून गोळा करा",
+                      ],
+                      [
+                        "delivery",
+                        "Home delivery",
+                        "घरपोच डिलिव्हरी",
+                        "Enter your delivery address below",
+                        "खाली डिलिव्हरीचा पत्ता लिहा",
+                      ],
+                    ] as [
+                      Exclude<DeliveryMethod, "">,
+                      string,
+                      string,
+                      string,
+                      string,
+                    ][]
+                  ).map(([val, en, mr, subEn, subMr]) => {
+                    const active = form.deliveryMethod === val;
+                    return (
+                      <label
+                        key={val}
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm ${
+                          active
+                            ? "border-brand-700 bg-brand-50/70"
+                            : "border-stone-300 bg-white hover:border-brand-600"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="deliveryMethod"
+                          value={val}
+                          checked={active}
+                          onChange={() => selectDelivery(val)}
+                          className="mt-0.5 accent-brand-700"
+                        />
+                        <span>
+                          <span className="block font-semibold text-stone-900">
+                            <T en={en} mr={mr} />
+                          </span>
+                          <span className="block text-xs text-stone-500">
+                            <T en={subEn} mr={subMr} />
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {touched.deliveryMethod && errors.deliveryMethod && (
+                  <p role="alert" className="mt-1 text-xs text-rose-700">
+                    <T
+                      en={errors.deliveryMethod.en}
+                      mr={errors.deliveryMethod.mr}
+                    />
+                  </p>
+                )}
+              </fieldset>
+
+              {/* Home delivery address */}
+              {form.deliveryMethod === "delivery" && (
+                <div className="space-y-4 rounded-xl border border-stone-200 bg-stone-50/60 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-stone-600">
+                    <T en="Delivery address" mr="डिलिव्हरीचा पत्ता" />
+                  </p>
+                  <label className="block text-sm font-medium text-stone-700">
+                    <T
+                      en="Address line (house / shop / street) *"
+                      mr="पत्ता (घर / दुकान / रस्ता) *"
+                    />
+                    <input
+                      className={fieldCls(
+                        touched.addressLine && !!errors.addressLine,
+                      )}
+                      value={form.addressLine}
+                      onChange={(e) =>
+                        patchForm({ addressLine: e.target.value })
+                      }
+                      onBlur={() => touch("addressLine")}
+                      aria-invalid={touched.addressLine && !!errors.addressLine}
+                      maxLength={160}
+                      autoComplete="street-address"
+                      required
+                    />
+                    {touched.addressLine && errors.addressLine && (
+                      <span
+                        role="alert"
+                        className="mt-1 block text-xs text-rose-700"
+                      >
+                        <T en={errors.addressLine.en} mr={errors.addressLine.mr} />
+                      </span>
+                    )}
+                  </label>
+
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <label className="block text-sm font-medium text-stone-700">
+                      <T en="Village / Area *" mr="गाव / परिसर *" />
+                      <input
+                        className={fieldCls(
+                          touched.villageArea && !!errors.villageArea,
+                        )}
+                        value={form.villageArea}
+                        onChange={(e) =>
+                          patchForm({ villageArea: e.target.value })
+                        }
+                        onBlur={() => touch("villageArea")}
+                        aria-invalid={
+                          touched.villageArea && !!errors.villageArea
+                        }
+                        maxLength={80}
+                        required
+                      />
+                      {touched.villageArea && errors.villageArea && (
+                        <span
+                          role="alert"
+                          className="mt-1 block text-xs text-rose-700"
+                        >
+                          <T
+                            en={errors.villageArea.en}
+                            mr={errors.villageArea.mr}
+                          />
+                        </span>
+                      )}
+                    </label>
+
+                    <label className="block text-sm font-medium text-stone-700">
+                      <T en="City / Town *" mr="शहर / तालुका *" />
+                      <input
+                        className={fieldCls(touched.city && !!errors.city)}
+                        value={form.city}
+                        onChange={(e) => patchForm({ city: e.target.value })}
+                        onBlur={() => touch("city")}
+                        aria-invalid={touched.city && !!errors.city}
+                        maxLength={80}
+                        autoComplete="address-level2"
+                        required
+                      />
+                      {touched.city && errors.city && (
+                        <span
+                          role="alert"
+                          className="mt-1 block text-xs text-rose-700"
+                        >
+                          <T en={errors.city.en} mr={errors.city.mr} />
+                        </span>
+                      )}
+                    </label>
+
+                    <label className="block text-sm font-medium text-stone-700">
+                      <T en="PIN code (6 digits) *" mr="पिन कोड (6 अंकी) *" />
+                      <input
+                        className={fieldCls(
+                          touched.pinCode && !!errors.pinCode,
+                        )}
+                        value={form.pinCode}
+                        onChange={(e) =>
+                          patchForm({ pinCode: digitsOnly(e.target.value, 6) })
+                        }
+                        onBlur={() => touch("pinCode")}
+                        aria-invalid={touched.pinCode && !!errors.pinCode}
+                        maxLength={6}
+                        inputMode="numeric"
+                        autoComplete="postal-code"
+                        placeholder="413001"
+                        required
+                      />
+                      {touched.pinCode && errors.pinCode && (
+                        <span
+                          role="alert"
+                          className="mt-1 block text-xs text-rose-700"
+                        >
+                          <T en={errors.pinCode.en} mr={errors.pinCode.mr} />
+                        </span>
+                      )}
+                    </label>
+                  </div>
+
+                  <label className="block text-sm font-medium text-stone-700">
+                    <T en="Landmark (optional)" mr="जवळची खूण / लँडमार्क (ऐच्छिक)" />
+                    <input
+                      className={fieldCls(false)}
+                      value={form.landmark}
+                      onChange={(e) => patchForm({ landmark: e.target.value })}
+                      maxLength={100}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Preferred payment method (required) */}
+              <fieldset>
+                <legend className="text-sm font-medium text-stone-700">
+                  <T en="Preferred payment method *" mr="पेमेंटची पसंती *" />
+                </legend>
+                <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
+                  {(
+                    [
+                      ...(form.deliveryMethod !== "pickup"
+                        ? [
+                            ["cod", "Cash on delivery (COD)", "डिलिव्हरीवर रोख (COD)"],
+                            ["upi_delivery", "UPI on delivery", "डिलिव्हरीवर UPI"],
+                          ]
+                        : []),
+                      [
+                        "upi_advance",
+                        "UPI / bank transfer in advance",
+                        "आगाऊ UPI / बँक ट्रान्सफर",
+                      ],
+                      ...(form.deliveryMethod === "pickup"
+                        ? [["pay_at_shop", "Pay at shop", "दुकानात पैसे द्या"]]
+                        : []),
+                    ] as [Exclude<PaymentMethod, "">, string, string][]
+                  ).map(([val, en, mr]) => {
+                    const active = form.paymentMethod === val;
+                    return (
+                      <label
+                        key={val}
+                        className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm ${
+                          active
+                            ? "border-brand-700 bg-brand-50/70 font-medium text-stone-900"
+                            : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value={val}
+                          checked={active}
+                          onChange={() => {
+                            touch("paymentMethod");
+                            patchForm({ paymentMethod: val });
+                          }}
+                          className="accent-brand-700"
+                        />
+                        <T en={en} mr={mr} />
+                      </label>
+                    );
+                  })}
+                </div>
+                {touched.paymentMethod && errors.paymentMethod && (
+                  <p role="alert" className="mt-1 text-xs text-rose-700">
+                    <T
+                      en={errors.paymentMethod.en}
+                      mr={errors.paymentMethod.mr}
+                    />
+                  </p>
+                )}
+              </fieldset>
+
+              {/* If item out of stock (only shown when cart has unavailable or low-stock excess items) */}
+              {hasStockIssue && (
+                <fieldset>
+                  <legend className="text-sm font-medium text-stone-700">
+                    <T
+                      en="If any item is out of stock (optional)"
+                      mr="एखादे औषध उपलब्ध नसल्यास (ऐच्छिक)"
+                    />
+                  </legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["call_me", "Call me", "मला फोन करा"],
+                        ["send_similar", "Send similar", "सारखेच दुसरे पाठवा"],
+                      ] as [Exclude<OutOfStockPref, "">, string, string][]
+                    ).map(([val, en, mr]) => {
+                      const active = form.outOfStockPref === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            patchForm({ outOfStockPref: active ? "" : val })
+                          }
+                          className={`rounded-full border px-3.5 py-1.5 text-xs font-medium ${
+                            active
+                              ? "border-brand-700 bg-brand-700 text-white"
+                              : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
+                          }`}
+                        >
+                          <T en={en} mr={mr} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+
+              {/* Order note (optional) */}
               <label className="block text-sm font-medium text-stone-700">
-                <T en="Your name" mr="तुमचे नाव" />
-                <input
-                  className={field}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={80}
-                  autoComplete="name"
-                />
-              </label>
-              <label className="block text-sm font-medium text-stone-700">
-                <T en="Phone number" mr="फोन नंबर" />
-                <input
-                  className={field}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  maxLength={20}
-                  inputMode="tel"
-                  autoComplete="tel"
+                <T en="Order note (optional)" mr="ऑर्डरबद्दल सूचना (ऐच्छिक)" />
+                <textarea
+                  className={fieldCls(false)}
+                  rows={2}
+                  value={form.orderNote}
+                  onChange={(e) => patchForm({ orderNote: e.target.value })}
+                  maxLength={500}
+                  placeholder={pick(
+                    lang,
+                    "Any delivery timing or packing note…",
+                    "वेळेबद्दल किंवा पॅकिंगबद्दल काही खास सूचना असल्यास लिहा…",
+                  )}
                 />
               </label>
             </div>
@@ -513,7 +1042,13 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                     <T en="Delivery" mr="डिलिव्हरी" />
                   </dt>
                   <dd className="text-right">
-                    <T en="Confirmed on WhatsApp" mr="WhatsApp वर ठरवू" />
+                    {form.deliveryMethod === "pickup" ? (
+                      <T en="Pickup from shop" mr="दुकानातून घेणार" />
+                    ) : form.deliveryMethod === "delivery" ? (
+                      <T en="Home delivery" mr="घरपोच डिलिव्हरी" />
+                    ) : (
+                      <T en="Confirmed on WhatsApp" mr="WhatsApp वर ठरवू" />
+                    )}
                   </dd>
                 </div>
               </>
@@ -547,8 +1082,32 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
               disabled={!canSend}
               className="w-full rounded-md bg-[#25D366] px-6 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <T en="Send order on WhatsApp" mr="ऑर्डर WhatsApp वर पाठवा" />
+              {submitting ? (
+                <T en="Saving order…" mr="ऑर्डर सेव्ह होत आहे…" />
+              ) : (
+                <T en="Send order on WhatsApp" mr="ऑर्डर WhatsApp वर पाठवा" />
+              )}
             </button>
+
+            {submitError && (
+              <p role="alert" className="mt-3 text-xs font-medium text-rose-700">
+                {submitError}
+              </p>
+            )}
+
+            {fallbackWaUrl && (
+              <a
+                href={fallbackWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 block w-full rounded-md border border-brand-700 px-4 py-2 text-center text-xs font-semibold text-brand-700 hover:bg-brand-50"
+              >
+                <T
+                  en="Order saved — tap here to open WhatsApp →"
+                  mr="ऑर्डर सेव्ह झाली — WhatsApp उघडण्यासाठी येथे दाबा →"
+                />
+              </a>
+            )}
 
             {!number && (
               <p className="mt-3 text-xs text-rose-700">
@@ -558,7 +1117,9 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                 />
               </p>
             )}
-            {hint && <p className="mt-3 text-xs text-stone-500">{hint}</p>}
+            {hint && (
+              <p className="mt-3 text-xs font-medium text-rose-700">{hint}</p>
+            )}
 
             <p className="mt-4 text-xs leading-relaxed text-stone-500">
               <T
