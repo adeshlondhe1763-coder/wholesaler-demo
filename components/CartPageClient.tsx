@@ -24,6 +24,7 @@ import {
   useHydrated,
   type CartItem,
 } from "./CartProvider";
+import ConfirmDialog from "./ConfirmDialog";
 import ProductThumb from "./ProductThumb";
 import { CartIcon } from "./Icons";
 import T from "./T";
@@ -123,6 +124,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ReactNode>(null);
   const [sentOrderWaUrl, setSentOrderWaUrl] = useState<string | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   useEffect(() => {
     if (items.length === 0 || !sentOrderWaUrl) return;
@@ -446,20 +448,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
               </h1>
               <button
                 type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      pick(
-                        lang,
-                        "Remove everything from your cart?",
-                        "कार्टमधील सर्व काही काढायचे का?",
-                      ),
-                    )
-                  ) {
-                    setSentOrderWaUrl(null);
-                    clear();
-                  }
-                }}
+                onClick={() => setConfirmClearOpen(true)}
                 className="text-sm font-medium text-brand-700 hover:underline"
               >
                 <T en="Remove all items" mr="सर्व काढा" />
@@ -1194,6 +1183,31 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           </div>
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmClearOpen}
+        tone="danger"
+        title={
+          <T
+            en="Remove everything from your cart?"
+            mr="कार्टमधील सर्व औषधे काढायची का?"
+          />
+        }
+        message={
+          <T
+            en="All medicines currently in your cart will be removed. Your saved address and contact details will remain saved."
+            mr="तुमच्या कार्टमधील सर्व औषधे काढली जातील. तुमचा पत्ता आणि संपर्क माहिती मात्र सेव्ह राहील."
+          />
+        }
+        confirmLabel={<T en="Remove all" mr="सर्व काढा" />}
+        cancelLabel={<T en="Keep items" mr="कार्टमध्ये ठेवा" />}
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          setSentOrderWaUrl(null);
+          clear();
+        }}
+      />
     </main>
   );
 }
