@@ -39,12 +39,23 @@ type PriceUpdate = {
 type CartContextValue = {
   items: CartItem[];
   addItem: (item: NewCartItem, qty?: number) => void;
-  setQty: (id: CartItem["id"], qty: number) => void;
-  removeItem: (id: CartItem["id"]) => void;
+  setQty: (
+    id: CartItem["id"],
+    qty: number,
+    packSize?: string | null,
+  ) => void;
+  removeItem: (id: CartItem["id"], packSize?: string | null) => void;
   clear: () => void;
   updatePrices: (updates: PriceUpdate[]) => void;
   totalCount: number;
 };
+
+export function cartLineKey(
+  id: CartItem["id"],
+  packSize?: string | null,
+): string {
+  return `${String(id)}::${packSize ?? ""}`;
+}
 
 const storageKey = "shopping-cart";
 const CartContext = createContext<CartContextValue | null>(null);
@@ -129,11 +140,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addItem = useCallback((newItem: NewCartItem, qty = 1) => {
     const count = Math.max(1, Math.min(999, Math.floor(qty) || 1));
+    const targetKey = cartLineKey(newItem.id, newItem.packSize);
     setItems((currentItems) => {
-      const existing = currentItems.find((item) => item.id === newItem.id);
+      const existing = currentItems.find(
+        (item) => cartLineKey(item.id, item.packSize) === targetKey,
+      );
       if (existing) {
         return currentItems.map((item) =>
-          item.id === newItem.id
+          cartLineKey(item.id, item.packSize) === targetKey
             ? {
                 ...item,
                 ...newItem,
@@ -149,20 +163,37 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const setQty = useCallback((id: CartItem["id"], qty: number) => {
-    if (qty <= 0) {
-      setItems((currentItems) => currentItems.filter((item) => item.id !== id));
-      return;
-    }
+  const setQty = useCallback(
+    (id: CartItem["id"], qty: number, packSize?: string | null) => {
+      const matches = (item: CartItem) =>
+        packSize !== undefined
+          ? cartLineKey(item.id, item.packSize) === cartLineKey(id, packSize)
+          : item.id === id;
 
-    setItems((currentItems) =>
-      currentItems.map((item) => (item.id === id ? { ...item, qty } : item)),
-    );
-  }, []);
+      if (qty <= 0) {
+        setItems((currentItems) => currentItems.filter((item) => !matches(item)));
+        return;
+      }
 
-  const removeItem = useCallback((id: CartItem["id"]) => {
-    setItems((currentItems) => currentItems.filter((item) => item.id !== id));
-  }, []);
+      setItems((currentItems) =>
+        currentItems.map((item) => (matches(item) ? { ...item, qty } : item)),
+      );
+    },
+    [],
+  );
+
+  const removeItem = useCallback(
+    (id: CartItem["id"], packSize?: string | null) => {
+      setItems((currentItems) =>
+        currentItems.filter((item) =>
+          packSize !== undefined
+            ? cartLineKey(item.id, item.packSize) !== cartLineKey(id, packSize)
+            : item.id !== id,
+        ),
+      );
+    },
+    [],
+  );
 
   const clear = useCallback(() => setItems([]), []);
 

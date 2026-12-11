@@ -20,6 +20,7 @@ import { supabase } from "../lib/supabase";
 import { isSaleActive, resolveStockStatus, rupees } from "../lib/pricing";
 import { isMissingStockStatusError } from "../lib/productColumns";
 import {
+  cartLineKey,
   MAX_CART_ITEMS,
   useCart,
   useHydrated,
@@ -151,7 +152,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
     };
   }, []);
 
-  const idKey = items.map((i) => String(i.id)).join(",");
+  const idKey = [...new Set(items.map((i) => String(i.id)))].join(",");
 
   // Re-check live prices, stock and availability whenever the set of items changes
   useEffect(() => {
@@ -204,7 +205,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
         if (
           !row ||
           resolveStockStatus(row.in_stock, row.stock_status, row.stock_qty) ===
-            "out_of_stock"
+          "out_of_stock"
         ) {
           gone.add(String(item.id));
           continue;
@@ -342,10 +343,9 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   }
 
   const fieldCls = (hasErr?: boolean) =>
-    `mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:ring-2 focus:ring-brand-600/20 ${
-      hasErr
-        ? "border-rose-400 focus:border-rose-500"
-        : "border-stone-300 focus:border-brand-600"
+    `mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:ring-2 focus:ring-brand-600/20 ${hasErr
+      ? "border-rose-400 focus:border-rose-500"
+      : "border-stone-300 focus:border-brand-600"
     }`;
 
   const firstError = Object.values(errors)[0];
@@ -491,7 +491,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                     : 0;
                 return (
                   <li
-                    key={it.id}
+                    key={cartLineKey(it.id, it.packSize)}
                     className={`p-4 ${gone ? "bg-stone-50" : ""}`}
                   >
                     <div className="flex gap-4">
@@ -530,31 +530,31 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                             />
                           </p>
                         ) : showPrices && it.unitPrice > 0 ? (
-                            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                              {off > 0 && (
-                                <span className="text-sm font-medium text-rose-600 line-through">
-                                  {rupees(it.regularPrice)}
-                                </span>
-                              )}
-                              <span
-                                className={`font-semibold ${off > 0 ? "text-emerald-700" : "text-stone-900"}`}
-                              >
-                                {rupees(it.unitPrice)}
+                          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {off > 0 && (
+                              <span className="text-sm font-medium text-rose-600 line-through">
+                                {rupees(it.regularPrice)}
                               </span>
-                              {off > 0 && (
-                                <span className="rounded bg-rose-600/10 px-2 py-0.5 text-xs font-semibold text-rose-700">
-                                  <T en={`${off}% OFF`} mr={`${off}% सूट`} />
-                                </span>
-                              )}
-                            </p>
-                          ) : (
-                            <p className="mt-2 text-xs text-stone-500">
-                              <T
-                                en="Price confirmed on WhatsApp"
-                                mr="किंमत WhatsApp वर निश्चित होईल"
-                              />
-                            </p>
-                          )
+                            )}
+                            <span
+                              className={`font-semibold ${off > 0 ? "text-emerald-700" : "text-stone-900"}`}
+                            >
+                              {rupees(it.unitPrice)}
+                            </span>
+                            {off > 0 && (
+                              <span className="rounded bg-rose-600/10 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                                <T en={`${off}% OFF`} mr={`${off}% सूट`} />
+                              </span>
+                            )}
+                          </p>
+                        ) : (
+                          <p className="mt-2 text-xs text-stone-500">
+                            <T
+                              en="Price confirmed on WhatsApp"
+                              mr="किंमत WhatsApp वर निश्चित होईल"
+                            />
+                          </p>
+                        )
                         }
 
                       </div>
@@ -566,7 +566,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                       ) : (
                         <QtyControl
                           qty={it.qty}
-                          onChange={(n) => setQty(it.id, n)}
+                          onChange={(n) => setQty(it.id, n, it.packSize)}
                         />
                       )}
                       <div className="flex items-center gap-5">
@@ -582,7 +582,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                           type="button"
                           onClick={() => {
                             setSentOrderWaUrl(null);
-                            removeItem(it.id);
+                            removeItem(it.id, it.packSize);
                           }}
                           className="text-sm font-medium text-rose-700 hover:underline"
                         >
@@ -723,11 +723,10 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                                 : {}),
                             })
                           }
-                          className={`rounded-full border px-3.5 py-1.5 text-xs font-medium ${
-                            active
+                          className={`rounded-full border px-3.5 py-1.5 text-xs font-medium ${active
                               ? "border-brand-700 bg-brand-700 text-white"
                               : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
-                          }`}
+                            }`}
                         >
                           <T en={en} mr={mr} />
                         </button>
@@ -739,36 +738,36 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
 
               {(form.customerType === "doctor" ||
                 form.customerType === "retailer") && (
-                <label className="block max-w-sm text-sm font-medium text-stone-700">
-                  <T en="GST number (optional)" mr="GST नंबर (ऐच्छिक)" />
-                  <input
-                    className={fieldCls(
-                      touched.gstNumber && !!errors.gstNumber,
+                  <label className="block max-w-sm text-sm font-medium text-stone-700">
+                    <T en="GST number (optional)" mr="GST नंबर (ऐच्छिक)" />
+                    <input
+                      className={fieldCls(
+                        touched.gstNumber && !!errors.gstNumber,
+                      )}
+                      value={form.gstNumber}
+                      onChange={(e) =>
+                        patchForm({
+                          gstNumber: e.target.value
+                            .toUpperCase()
+                            .replace(/[^0-9A-Z]/g, "")
+                            .slice(0, 15),
+                        })
+                      }
+                      onBlur={() => touch("gstNumber")}
+                      aria-invalid={touched.gstNumber && !!errors.gstNumber}
+                      maxLength={15}
+                      placeholder="27ABCDE1234F1Z5"
+                    />
+                    {touched.gstNumber && errors.gstNumber && (
+                      <span
+                        role="alert"
+                        className="mt-1 block text-xs text-rose-700"
+                      >
+                        <T en={errors.gstNumber.en} mr={errors.gstNumber.mr} />
+                      </span>
                     )}
-                    value={form.gstNumber}
-                    onChange={(e) =>
-                      patchForm({
-                        gstNumber: e.target.value
-                          .toUpperCase()
-                          .replace(/[^0-9A-Z]/g, "")
-                          .slice(0, 15),
-                      })
-                    }
-                    onBlur={() => touch("gstNumber")}
-                    aria-invalid={touched.gstNumber && !!errors.gstNumber}
-                    maxLength={15}
-                    placeholder="27ABCDE1234F1Z5"
-                  />
-                  {touched.gstNumber && errors.gstNumber && (
-                    <span
-                      role="alert"
-                      className="mt-1 block text-xs text-rose-700"
-                    >
-                      <T en={errors.gstNumber.en} mr={errors.gstNumber.mr} />
-                    </span>
-                  )}
-                </label>
-              )}
+                  </label>
+                )}
 
               {/* Delivery method (required radio) */}
               <fieldset>
@@ -804,11 +803,10 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                     return (
                       <label
                         key={val}
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm ${
-                          active
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm ${active
                             ? "border-brand-700 bg-brand-50/70"
                             : "border-stone-300 bg-white hover:border-brand-600"
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"
@@ -979,9 +977,9 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                     [
                       ...(form.deliveryMethod !== "pickup"
                         ? [
-                            ["cod", "Cash on delivery (COD)", "डिलिव्हरीवर रोख (COD)"],
-                            ["upi_delivery", "UPI on delivery", "डिलिव्हरीवर UPI"],
-                          ]
+                          ["cod", "Cash on delivery (COD)", "डिलिव्हरीवर रोख (COD)"],
+                          ["upi_delivery", "UPI on delivery", "डिलिव्हरीवर UPI"],
+                        ]
                         : []),
                       [
                         "upi_advance",
@@ -997,11 +995,10 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                     return (
                       <label
                         key={val}
-                        className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm ${
-                          active
+                        className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm ${active
                             ? "border-brand-700 bg-brand-50/70 font-medium text-stone-900"
                             : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"
@@ -1054,11 +1051,10 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                           onClick={() =>
                             patchForm({ outOfStockPref: active ? "" : val })
                           }
-                          className={`rounded-full border px-3.5 py-1.5 text-xs font-medium ${
-                            active
+                          className={`rounded-full border px-3.5 py-1.5 text-xs font-medium ${active
                               ? "border-brand-700 bg-brand-700 text-white"
                               : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
-                          }`}
+                            }`}
                         >
                           <T en={en} mr={mr} />
                         </button>

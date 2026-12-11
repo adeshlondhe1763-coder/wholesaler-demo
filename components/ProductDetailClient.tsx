@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   resolveStockStatus,
   rupees,
@@ -159,6 +159,19 @@ export default function ProductDetailClient({
   const [draft, setDraft] = useState<string | null>(null);
 
   const product = variants.find((v) => v.id === initialId) ?? variants[0];
+  const packOptions = useMemo(() => {
+    if (variants.length > 1 || !product.pack_size) return [];
+    const parts = product.pack_size
+      .split(/\s*\/\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return parts.length > 1 ? parts : [];
+  }, [variants.length, product.pack_size]);
+  const [selectedPack, setSelectedPack] = useState<string>(
+    () => packOptions[0] ?? product.pack_size ?? "",
+  );
+  const activePack =
+    packOptions.length > 0 ? selectedPack : (product.pack_size ?? null);
   const stockStatus = resolveStockStatus(
     product.in_stock,
     product.stock_status,
@@ -197,8 +210,8 @@ export default function ProductDetailClient({
   const waText = encodeURIComponent(
     pick(
       lang,
-      `Hello, I would like to ask about ${product.name}${product.potency ? ` (${product.potency})` : ""}${product.pack_size ? `, ${product.pack_size}` : ""}.`,
-      `नमस्कार, मला ${product.name}${product.potency ? ` (${product.potency})` : ""}${product.pack_size ? `, ${product.pack_size}` : ""} या औषधाबद्दल विचारायचे आहे.`,
+      `Hello, I would like to ask about ${product.name}${product.potency ? ` (${product.potency})` : ""}${activePack ? `, ${activePack}` : ""}.`,
+      `नमस्कार, मला ${product.name}${product.potency ? ` (${product.potency})` : ""}${activePack ? `, ${activePack}` : ""} या औषधाबद्दल विचारायचे आहे.`,
     ),
   );
 
@@ -317,9 +330,9 @@ export default function ProductDetailClient({
                 <T en="Potency:" mr="पोटेन्सी:" /> {product.potency}
               </span>
             )}
-            {variants.length <= 1 && product.pack_size && (
+            {variants.length <= 1 && activePack && (
               <span className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700">
-                <T en="Pack:" mr="पॅक:" /> {product.pack_size}
+                <T en="Pack:" mr="पॅक:" /> {activePack}
               </span>
             )}
           </div>
@@ -366,7 +379,7 @@ export default function ProductDetailClient({
             </p>
           </div>
 
-          {variants.length > 1 && (
+          {variants.length > 1 ? (
             <div className="mt-5">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
                 <T en="Potency / Pack size" mr="पोटेन्सी / पॅक आकार" />
@@ -398,6 +411,34 @@ export default function ProductDetailClient({
                 })}
               </div>
             </div>
+          ) : (
+            packOptions.length > 1 && (
+              <div className="mt-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
+                  <T en="Select pack size" mr="पॅक आकार निवडा" />
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {packOptions.map((pack) => {
+                    const active = pack === activePack;
+                    return (
+                      <button
+                        key={pack}
+                        type="button"
+                        onClick={() => setSelectedPack(pack)}
+                        aria-pressed={active}
+                        className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
+                          active
+                            ? "border-brand-700 bg-brand-700 text-white shadow-sm"
+                            : "border-stone-300 bg-white text-stone-800 hover:border-brand-600 hover:text-brand-700"
+                        }`}
+                      >
+                        {pack}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )
           )}
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -457,10 +498,11 @@ export default function ProductDetailClient({
                 </button>
               ) : (
                 <AddToCartButton
+                  key={activePack ?? "single"}
                   id={product.id}
                   name={product.name}
                   brand={product.brand}
-                  packSize={product.pack_size}
+                  packSize={activePack}
                   potency={product.potency}
                   unitPrice={unitPrice}
                   regularPrice={Number(product.regular_price)}
