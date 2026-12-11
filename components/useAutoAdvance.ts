@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FocusEvent, PointerEvent, TouchEvent } from "react";
+import type { FocusEvent, TouchEvent } from "react";
 
 export function useAutoAdvance(count: number, interval: number) {
   const [index, setIndex] = useState(0);
@@ -67,7 +67,7 @@ export function useAutoAdvance(count: number, interval: number) {
     onPointerDown: () => setHolding(true),
     onPointerUp: () => setHolding(false),
     onPointerCancel: () => setHolding(false),
-    onPointerLeave: (_e: PointerEvent<HTMLElement>) => setHolding(false),
+    onPointerLeave: () => setHolding(false),
     onFocus: (e: FocusEvent<HTMLElement>) => {
       // Only keyboard focus pauses. A mouse click on a button does not.
       if ((e.target as HTMLElement).matches(":focus-visible")) setHolding(true);

@@ -508,7 +508,6 @@ export default function ProductDetailClient({
                   regularPrice={Number(product.regular_price)}
                   category={product.category}
                   imageUrl={product.image_url}
-                  stockQty={null}
                   qty={qty}
                   className="w-full rounded-lg bg-brand-700 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800 data-[added=true]:bg-brand-100 data-[added=true]:text-brand-900"
                 />

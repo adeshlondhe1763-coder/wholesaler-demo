@@ -42,4 +42,5 @@ next-env.d.ts
 
 # local product photo staging folder
 /Images/
+/Final Products/
 

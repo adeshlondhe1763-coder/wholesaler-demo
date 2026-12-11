@@ -159,7 +159,6 @@ export default function ProductCard({
             regularPrice={Number(product.regular_price)}
             category={product.category}
             imageUrl={product.image_url}
-            stockQty={null}
             className="h-9 w-full rounded-lg bg-brand-700 px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-800 data-[added=true]:bg-brand-100 data-[added=true]:bg-none data-[added=true]:text-brand-900"
           />
         )}

@@ -14,7 +14,6 @@ type AddToCartButtonProps = {
   regularPrice: number;
   category?: string | null;
   imageUrl?: string | null;
-  stockQty?: number | null;
   qty?: number;
   className?: string;
 };
@@ -29,7 +28,6 @@ export default function AddToCartButton({
   regularPrice,
   category,
   imageUrl,
-  stockQty,
   qty = 1,
   className,
 }: AddToCartButtonProps) {
@@ -55,7 +53,6 @@ export default function AddToCartButton({
         regularPrice,
         category: category ?? null,
         imageUrl: imageUrl ?? null,
-        stockQty: stockQty ?? null,
       },
       qty,
     );
