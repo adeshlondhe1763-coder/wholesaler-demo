@@ -8,6 +8,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { CartIcon } from "./Icons";
@@ -48,6 +49,19 @@ type CartContextValue = {
 const storageKey = "shopping-cart";
 const CartContext = createContext<CartContextValue | null>(null);
 export const MAX_CART_ITEMS = 30;
+
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
+
+// Returns false during SSR and Suspense hydration, then true on client commit.
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    getClientHydrated,
+    getServerHydrated,
+  );
+}
 
 function isSavedItem(value: unknown): value is SavedItem {
   if (typeof value !== "object" || value === null) return false;
@@ -196,20 +210,22 @@ export function useCart() {
 
 export function CartIconLink() {
   const { totalCount } = useCart();
+  const hydrated = useHydrated();
+  const count = hydrated ? totalCount : 0;
 
   return (
     <Link
-      aria-label={`Cart, ${totalCount} items`}
+      aria-label={`Cart, ${count} items`}
       className="relative rounded-full p-2 text-white hover:bg-white/15"
       href="/cart"
     >
       <CartIcon className="size-6" />
-      {totalCount > 0 && (
+      {count > 0 && (
         <span
-          key={totalCount}
+          key={count}
           className="badge-pop absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold-400 px-1 text-xs font-semibold text-stone-900"
         >
-          {totalCount}
+          {count}
         </span>
       )}
     </Link>

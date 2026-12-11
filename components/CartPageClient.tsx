@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   buildOrderInsertPayload,
   buildOrderWhatsAppMessage,
@@ -18,7 +18,12 @@ import {
 } from "../lib/orderForm";
 import { supabase } from "../lib/supabase";
 import { isSaleActive, rupees } from "../lib/pricing";
-import { MAX_CART_ITEMS, useCart, type CartItem } from "./CartProvider";
+import {
+  MAX_CART_ITEMS,
+  useCart,
+  useHydrated,
+  type CartItem,
+} from "./CartProvider";
 import ProductThumb from "./ProductThumb";
 import { CartIcon } from "./Icons";
 import T from "./T";
@@ -102,7 +107,13 @@ function QtyControl({
 
 export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   const lang = useLang();
-  const { items, setQty, removeItem, clear, updatePrices } = useCart();
+  const hydrated = useHydrated();
+  const { items: cartItems, setQty, removeItem, clear, updatePrices } =
+    useCart();
+  const items = useMemo(
+    () => (hydrated ? cartItems : []),
+    [hydrated, cartItems],
+  );
   const [form, setForm] = useState<OrderCustomerForm>(emptyOrderForm);
   const [touched, setTouched] = useState<
     Partial<Record<keyof OrderCustomerForm, boolean>>
