@@ -319,19 +319,28 @@ export function buildOrderWhatsAppMessage(params: {
   const isDelivery = form.deliveryMethod === "delivery";
   const showGst =
     form.customerType === "doctor" || form.customerType === "retailer";
+  const units = items.reduce((s, i) => s + i.qty, 0);
+  const regularTotal =
+    Math.round(
+      items.reduce(
+        (s, i) => s + Math.max(i.regularPrice, i.unitPrice) * i.qty,
+        0,
+      ) * 100,
+    ) / 100;
+  const discount = Math.round(Math.max(0, regularTotal - total) * 100) / 100;
 
   const customerLines = [
-    "Customer details:",
-    `Name: ${form.name.trim()}`,
-    `Phone: ${digitsOnly(form.phone, 10)}`,
+    "👤 *CUSTOMER DETAILS*",
+    `• *Name:* ${form.name.trim()}`,
+    `• *Phone:* ${digitsOnly(form.phone, 10)}`,
     ...(digitsOnly(form.altPhone, 10)
-      ? [`Alternate phone: ${digitsOnly(form.altPhone, 10)}`]
+      ? [`• *Alt Phone:* ${digitsOnly(form.altPhone, 10)}`]
       : []),
     ...(form.customerType
-      ? [`Customer type: ${CUSTOMER_TYPE_LABELS[form.customerType]}`]
+      ? [`• *Type:* ${CUSTOMER_TYPE_LABELS[form.customerType]}`]
       : []),
     ...(showGst && form.gstNumber.trim()
-      ? [`GST number: ${form.gstNumber.trim().toUpperCase()}`]
+      ? [`• *GSTIN:* ${form.gstNumber.trim().toUpperCase()}`]
       : []),
   ];
 
@@ -345,46 +354,74 @@ export function buildOrderWhatsAppMessage(params: {
 
   const deliveryLines = [
     "",
-    "Delivery & payment:",
+    "🚚 *DELIVERY & PAYMENT*",
     ...(form.deliveryMethod
-      ? [`Delivery: ${DELIVERY_LABELS[form.deliveryMethod]}`]
+      ? [`• *Delivery:* ${DELIVERY_LABELS[form.deliveryMethod]}`]
       : []),
     ...(isDelivery && addressParts.length > 0
-      ? [`Address: ${addressParts.join(", ")}`]
+      ? [`• *Address:* ${addressParts.join(", ")}`]
       : []),
     ...(isDelivery && form.landmark.trim()
-      ? [`Landmark: ${form.landmark.trim()}`]
+      ? [`• *Landmark:* ${form.landmark.trim()}`]
       : []),
     ...(form.paymentMethod
-      ? [`Payment: ${PAYMENT_LABELS[form.paymentMethod]}`]
+      ? [`• *Payment:* ${PAYMENT_LABELS[form.paymentMethod]}`]
       : []),
     ...(hasStockIssue && form.outOfStockPref
-      ? [`If out of stock: ${OUT_OF_STOCK_LABELS[form.outOfStockPref]}`]
+      ? [`• *Out of Stock:* ${OUT_OF_STOCK_LABELS[form.outOfStockPref]}`]
       : []),
-    ...(form.orderNote.trim() ? [`Note: ${form.orderNote.trim()}`] : []),
+    ...(form.orderNote.trim() ? [`• *Note:* ${form.orderNote.trim()}`] : []),
   ];
 
-  const itemLines = items.map((it, i) => {
+  const itemBlocks = items.flatMap((it, i) => {
     const title = [it.name, it.potency].filter(Boolean).join(" ");
-    const meta = [it.packSize, it.brand].filter(Boolean).join(", ");
-    const base = `${i + 1}. ${title}${meta ? ` (${meta})` : ""} x ${it.qty}`;
-    return showPrices ? `${base} @ ${rupees(it.unitPrice)}` : base;
+    const meta = [it.brand, it.packSize].filter(Boolean).join(" · ");
+    const lineTotal = Math.round(it.unitPrice * it.qty * 100) / 100;
+    const qtyLine = showPrices
+      ? `   Qty: *${it.qty}* × ${rupees(it.unitPrice)}  =  *${rupees(lineTotal)}*`
+      : `   Qty: *${it.qty}*`;
+    return [
+      `*${i + 1}. ${title}*`,
+      ...(meta ? [`   ${meta}`] : []),
+      qtyLine,
+      ...(i < items.length - 1 ? [""] : []),
+    ];
   });
 
+  const summaryRows = [
+    `Items      : ${items.length} (${units} ${units === 1 ? "unit" : "units"})`,
+    ...(showPrices
+      ? [
+          ...(discount > 0
+            ? [
+                `Regular    : ${rupees(regularTotal)}`,
+                `Discount   : -${rupees(discount)}`,
+              ]
+            : []),
+          `Est. Total : ${rupees(total)}`,
+        ]
+      : []),
+  ];
+
   return [
-    "New order enquiry — Suman Homeo Pharmacy",
+    "🧾 *NEW ORDER ENQUIRY*",
+    "*Suman Homeo Pharmacy*",
+    "━━━━━━━━━━━━━━━━━━━━",
     "",
     ...customerLines,
     ...deliveryLines,
     "",
-    "Items:",
-    ...itemLines,
+    `💊 *ORDER ITEMS (${items.length})*`,
+    "────────────────────",
+    ...itemBlocks,
+    "────────────────────",
+    "",
+    "💰 *SUMMARY*",
+    "```",
+    ...summaryRows,
+    "```",
     ...(showPrices
-      ? [
-          "",
-          `Approx total: ${rupees(total)}`,
-          "(Prices indicative, subject to confirmation)",
-        ]
+      ? ["_(Prices indicative, subject to confirmation)_"]
       : []),
   ].join("\n");
 }
