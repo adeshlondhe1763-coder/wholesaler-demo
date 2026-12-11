@@ -67,35 +67,33 @@ function ItemSpotlight({
 
   return (
     <div
-      className={`items-center gap-2.5 rounded-xl border border-white/15 bg-black/25 px-3 py-2 backdrop-blur-sm ${
+      className={`h-[4.625rem] w-[10.75rem] items-center gap-2.5 rounded-xl border border-white/15 bg-black/25 px-3 py-2 backdrop-blur-sm ${
         index === 2 ? "hidden xl:flex" : "flex"
       }`}
     >
-      <div className="w-11 shrink-0 drop-shadow-[0_8px_12px_rgba(0,0,0,0.45)]">
+      <div className="flex h-12 w-10 shrink-0 items-center justify-center drop-shadow-[0_8px_12px_rgba(0,0,0,0.45)]">
         <Illustration
           look={look}
           name={item.name}
           brand={item.brand ?? ""}
           potency={item.potency ?? ""}
           backdrop={false}
-          className="h-auto w-full"
+          className="h-full w-auto max-w-full"
         />
       </div>
-      <div className="min-w-0 max-w-[8.5rem]">
-        {item.brand && (
-          <p className="truncate text-[9px] font-semibold uppercase tracking-wider text-gold-400">
-            {item.brand}
-          </p>
-        )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[9px] font-semibold uppercase tracking-wider text-gold-400">
+          {item.brand || "\u00A0"}
+        </p>
         <p className="truncate text-xs font-semibold leading-tight text-white">
           {item.name}
         </p>
-        <div className="mt-0.5 flex items-center gap-1.5">
-          {item.potency && (
-            <span className="text-[10px] text-white/75">{item.potency}</span>
-          )}
+        <div className="mt-0.5 flex min-h-4 items-center gap-1.5">
+          <span className="truncate text-[10px] text-white/75">
+            {item.potency || item.category || "\u00A0"}
+          </span>
           {off > 0 && (
-            <span className="rounded bg-gold-400/20 px-1.5 py-0.5 text-[9px] font-semibold text-gold-400">
+            <span className="shrink-0 rounded bg-gold-400/20 px-1.5 py-0.5 text-[9px] font-semibold text-gold-400">
               -{off}%
             </span>
           )}
@@ -236,7 +234,7 @@ export default function ProductsPoster({
               </div>
 
               {s.items.length > 0 ? (
-                <div className="hidden shrink-0 items-center gap-2.5 md:flex">
+                <div className="hidden shrink-0 items-stretch gap-2.5 md:flex">
                   {s.items.slice(0, 3).map((item, idx) => (
                     <ItemSpotlight
                       key={item.id}
