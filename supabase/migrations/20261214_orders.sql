@@ -44,6 +44,11 @@ create index if not exists orders_status_created_idx
 
 alter table public.orders enable row level security;
 
+-- Table privileges: allow public inserts and admin reads/updates (enforced by RLS below).
+grant insert on table public.orders to anon, authenticated;
+grant select, update on table public.orders to authenticated;
+grant usage on sequence public.orders_id_seq to anon, authenticated;
+
 -- Public storefront visitors (and logged-in users) can insert orders only;
 -- reading customer details or updating order statuses is strictly admin-only.
 drop policy if exists "orders_public_insert" on public.orders;
