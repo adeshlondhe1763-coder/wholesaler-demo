@@ -60,7 +60,7 @@ export default function ProductsPoster({
       ? [
           {
             key: "new",
-            bg: "from-indigo-900 via-indigo-800 to-teal-700",
+            bg: "from-[#042428] via-[#073f45] to-[#085c51]",
             eyebrow: { en: "Just arrived", mr: "नुकतेच आलेले" },
             title: { en: "New arrivals", mr: "नवीन औषधे" },
             cta: { en: "See new arrivals", mr: "नवीन औषधे पाहा" },
@@ -73,7 +73,7 @@ export default function ProductsPoster({
       ? [
           {
             key: "sale",
-            bg: "from-coral-700 via-coral-600 to-amber-500",
+            bg: "from-[#350e15] via-[#661924] to-[#872728]",
             eyebrow: {
               en: "Limited-time offers",
               mr: "मर्यादित काळासाठी ऑफर्स",
@@ -87,7 +87,7 @@ export default function ProductsPoster({
       : []),
     {
       key: "order",
-      bg: "from-brand-900 via-brand-800 to-accent-700",
+      bg: "from-[#03261d] via-brand-900 to-[#0a5a44]",
       eyebrow: { en: "Easy ordering", mr: "सोपी ऑर्डर" },
       title: { en: "Order on WhatsApp", mr: "WhatsApp वर ऑर्डर" },
       cta: { en: "Open your cart", mr: "कार्ट उघडा" },
@@ -120,7 +120,14 @@ export default function ProductsPoster({
               active ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
             }`}
           >
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px]" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(450px_circle_at_80%_20%,rgba(227,194,106,0.16),transparent_65%)]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] [background-size:32px_32px]"
+            />
             <div className="relative flex h-full items-center gap-4 px-4 pb-2 sm:px-6">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-400">
@@ -139,7 +146,7 @@ export default function ProductsPoster({
               )}
               <Link
                 href={s.href}
-                className="btn-shine shrink-0 rounded-full bg-gold-400 px-4 py-1.5 text-xs font-semibold text-stone-900 hover:bg-gold-500"
+                className="btn-shine shrink-0 rounded-full bg-linear-to-r from-gold-400 to-[#edd285] px-4 py-1.5 text-xs font-semibold text-stone-950 shadow-sm hover:brightness-105"
               >
                 <T en={s.cta.en} mr={s.cta.mr} />
               </Link>
