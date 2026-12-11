@@ -112,6 +112,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ReactNode>(null);
   const [fallbackWaUrl, setFallbackWaUrl] = useState<string | null>(null);
+  const [sentOrderWaUrl, setSentOrderWaUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -282,6 +283,9 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
       setSubmitting(false);
       const win = window.open(waUrl, "_blank", "noopener");
       if (!win) setFallbackWaUrl(waUrl);
+      setSentOrderWaUrl(waUrl);
+      setForm((prev) => ({ ...prev, orderNote: "" }));
+      clear();
     } catch {
       setSubmitError(
         <T
@@ -323,6 +327,62 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   }
 
   if (items.length === 0) {
+    if (sentOrderWaUrl) {
+      return (
+        <main className="mx-auto max-w-xl px-4 py-20 text-center">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+            <svg
+              aria-hidden="true"
+              className="size-10"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
+            >
+              <path d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <h1 className="mt-6 text-2xl font-semibold text-stone-900">
+            <T en="Order ready on WhatsApp!" mr="ऑर्डर WhatsApp वर तयार आहे!" />
+          </h1>
+          <p className="mt-2 text-stone-600">
+            <T
+              en="Your cart has been cleared. Press Send in WhatsApp to finish placing your order."
+              mr="तुमचे कार्ट रिकामे झाले आहे. ऑर्डर पूर्ण करण्यासाठी WhatsApp मध्ये Send दाबा."
+            />
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href={sentOrderWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block rounded-full bg-[#25D366] px-6 py-3 text-sm font-semibold text-white hover:brightness-95"
+            >
+              <T
+                en={
+                  fallbackWaUrl
+                    ? "Tap to open WhatsApp"
+                    : "Open WhatsApp again"
+                }
+                mr={
+                  fallbackWaUrl
+                    ? "WhatsApp उघडण्यासाठी येथे दाबा"
+                    : "WhatsApp पुन्हा उघडा"
+                }
+              />
+            </a>
+            <Link
+              href="/products"
+              className="inline-block rounded-full border border-stone-300 bg-white px-6 py-3 text-sm font-semibold text-stone-800 hover:border-brand-600"
+            >
+              <T en="Browse medicines" mr="औषधे पाहा" />
+            </Link>
+          </div>
+        </main>
+      );
+    }
     return (
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand-50 text-brand-700">
