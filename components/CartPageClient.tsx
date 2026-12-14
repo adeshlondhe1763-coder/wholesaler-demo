@@ -724,8 +724,8 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                             })
                           }
                           className={`rounded-full border px-3.5 py-1.5 text-xs font-medium ${active
-                              ? "border-brand-700 bg-brand-700 text-white"
-                              : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
+                            ? "border-brand-700 bg-brand-700 text-white"
+                            : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
                             }`}
                         >
                           <T en={en} mr={mr} />
@@ -804,8 +804,8 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                       <label
                         key={val}
                         className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm ${active
-                            ? "border-brand-700 bg-brand-50/70"
-                            : "border-stone-300 bg-white hover:border-brand-600"
+                          ? "border-brand-700 bg-brand-50/70"
+                          : "border-stone-300 bg-white hover:border-brand-600"
                           }`}
                       >
                         <input
@@ -996,8 +996,8 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                       <label
                         key={val}
                         className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm ${active
-                            ? "border-brand-700 bg-brand-50/70 font-medium text-stone-900"
-                            : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
+                          ? "border-brand-700 bg-brand-50/70 font-medium text-stone-900"
+                          : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
                           }`}
                       >
                         <input
@@ -1052,8 +1052,8 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                             patchForm({ outOfStockPref: active ? "" : val })
                           }
                           className={`rounded-full border px-3.5 py-1.5 text-xs font-medium ${active
-                              ? "border-brand-700 bg-brand-700 text-white"
-                              : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
+                            ? "border-brand-700 bg-brand-700 text-white"
+                            : "border-stone-300 bg-white text-stone-700 hover:border-brand-600"
                             }`}
                         >
                           <T en={en} mr={mr} />

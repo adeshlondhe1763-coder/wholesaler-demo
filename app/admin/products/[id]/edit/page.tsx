@@ -1,13 +1,12 @@
-"use client";
-
-import { use } from "react";
 import ProductEditor from "../../../../../components/admin/ProductEditor";
 
-export default function EditProductPage({
+export const instant = false;
+
+export default async function EditProductPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = use(params);
+  const { id } = await params;
   return <ProductEditor productId={Number(id)} />;
 }
