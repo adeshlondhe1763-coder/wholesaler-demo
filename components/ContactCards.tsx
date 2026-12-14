@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { shop } from "../lib/shop";
+import { formatShopPhone, shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import { ChatIcon, ClockIcon, PhoneIcon, PinIcon } from "./Icons";
 import T from "./T";
@@ -34,6 +34,7 @@ export default function ContactCards({
   whatsappNumber: string | null;
 }) {
   const wa = whatsappNumber;
+  const phone = formatShopPhone(whatsappNumber);
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.mapQuery)}`;
 
   return (
@@ -68,8 +69,8 @@ export default function ContactCards({
         icon={<PhoneIcon className="size-5" />}
         label={<T en="Call" mr="फोन" />}
       >
-        <a href={`tel:${shop.phoneTel}`} className="hover:underline">
-          {shop.phoneDisplay}
+        <a href={`tel:${phone.tel}`} className="hover:underline">
+          {phone.display}
         </a>
       </Row>
 

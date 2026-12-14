@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { shop } from "../lib/shop";
+import { formatShopPhone, shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import T from "./T";
 import { ClockIcon, PhoneIcon, PinIcon, ShieldIcon } from "./Icons";
@@ -14,7 +14,12 @@ const explore = [
   { href: "/cart", en: "Your cart", mr: "तुमचे कार्ट" },
 ];
 
-export default function Footer() {
+export default function Footer({
+  whatsappNumber,
+}: {
+  whatsappNumber?: string | null;
+}) {
+  const phone = formatShopPhone(whatsappNumber);
   const heading =
     "text-xs font-semibold uppercase tracking-[0.22em] text-gold-400";
   const link =
@@ -73,8 +78,8 @@ export default function Footer() {
             </div>
             <div className="flex gap-3 text-sm">
               <PhoneIcon className="mt-0.5 size-5 shrink-0 text-gold-400" />
-              <a href={`tel:${shop.phoneTel}`} className="hover:text-white">
-                {shop.phoneDisplay}
+              <a href={`tel:${phone.tel}`} className="hover:text-white">
+                {phone.display}
               </a>
             </div>
             <div className="flex gap-3 text-sm">

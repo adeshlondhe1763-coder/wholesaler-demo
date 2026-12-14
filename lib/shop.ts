@@ -24,3 +24,24 @@ export const shop = {
   mapQuery: "Suman Homeo Pharmacy Venegaon Solapur",
   brands: ["SBL", "Bakson", "Wheezal", "NewLife", "Adven"], // confirm spelling with him
 };
+
+export function formatShopPhone(whatsappNumber?: string | null): {
+  display: string;
+  tel: string;
+} {
+  const digits = (whatsappNumber ?? "").replace(/\D/g, "");
+  if (!digits) {
+    return { display: shop.phoneDisplay, tel: shop.phoneTel };
+  }
+  if (digits.length === 10) {
+    return { display: `+91 ${digits}`, tel: `+91${digits}` };
+  }
+  if (digits.length === 11 && digits.startsWith("0")) {
+    const local = digits.slice(1);
+    return { display: `+91 ${local}`, tel: `+91${local}` };
+  }
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return { display: `+91 ${digits.slice(2)}`, tel: `+${digits}` };
+  }
+  return { display: `+${digits}`, tel: `+${digits}` };
+}

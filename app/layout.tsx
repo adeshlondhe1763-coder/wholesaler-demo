@@ -8,8 +8,8 @@ import {
   Noto_Serif_Devanagari,
 } from "next/font/google";
 import { CartProvider } from "../components/CartProvider";
-import Header from "../components/Header";
-import Footer from "../components/Footer";
+import HeaderServer from "../components/HeaderServer";
+import FooterServer from "../components/FooterServer";
 import WhatsAppFloatServer from "../components/WhatsAppFloatServer";
 import IntroSplash from "../components/IntroSplash";
 import NavProgress from "../components/NavProgress";
@@ -120,13 +120,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <CartProvider>
           <Suspense fallback={null}>
             <HideOnAdmin>
-              <Header />
+              <HeaderServer />
             </HideOnAdmin>
           </Suspense>
           <div className="flex-1">{children}</div>
           <Suspense fallback={null}>
             <HideOnAdmin>
-              <Footer />
+              <FooterServer />
               <WhatsAppFloatServer />
             </HideOnAdmin>
           </Suspense>

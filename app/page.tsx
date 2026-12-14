@@ -285,7 +285,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <ContactCta />
+      <ContactCta whatsappNumber={settings.whatsapp_number} />
     </main>
   );
 }

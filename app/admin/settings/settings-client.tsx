@@ -95,8 +95,8 @@ export default function SettingsAdmin() {
           loaded && (
             <>
               <Card
-                title="Orders on WhatsApp"
-                description="Every cart a customer sends arrives on this number"
+                title="Shop phone & WhatsApp"
+                description="Every call link and WhatsApp order across the website uses this number"
               >
                 <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
                   <Field

@@ -1,8 +1,13 @@
 import Link from "next/link";
-import { shop } from "../lib/shop";
+import { formatShopPhone } from "../lib/shop";
 import T from "./T";
 
-export default function ContactCta() {
+export default function ContactCta({
+  whatsappNumber,
+}: {
+  whatsappNumber?: string | null;
+}) {
+  const phone = formatShopPhone(whatsappNumber);
   return (
     <section className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-linear-to-r from-gold-500 to-gold-400 p-6 text-stone-900 sm:flex-row sm:items-center sm:p-8">
       <div>
@@ -21,10 +26,10 @@ export default function ContactCta() {
       </div>
       <div className="flex flex-wrap gap-3">
         <a
-          href={`tel:${shop.phoneTel}`}
+          href={`tel:${phone.tel}`}
           className="rounded-full bg-stone-900 px-6 py-3 text-sm font-semibold text-white hover:bg-stone-800"
         >
-          <T en="Call" mr="फोन करा" /> {shop.phoneDisplay}
+          <T en="Call" mr="फोन करा" /> {phone.display}
         </a>
         <Link
           href="/contact"

@@ -7,7 +7,7 @@ import { CartIconLink } from "./CartProvider";
 import LangSwitch from "./LangSwitch";
 import T from "./T";
 import { pick, useLang } from "./useLang";
-import { shop } from "../lib/shop";
+import { formatShopPhone, shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 
 const nav = [
@@ -16,9 +16,14 @@ const nav = [
   { href: "/contact", en: "Contact", mr: "संपर्क" },
 ];
 
-export default function Header() {
+export default function Header({
+  whatsappNumber,
+}: {
+  whatsappNumber?: string | null;
+}) {
   const pathname = usePathname();
   const lang = useLang();
+  const phone = formatShopPhone(whatsappNumber);
   const searchText = pick(
     lang,
     "Search medicines, brands and categories",
@@ -36,8 +41,8 @@ export default function Header() {
             />
           </span>
           <div className="flex items-center gap-4">
-            <a href={`tel:${shop.phoneTel}`} className="link-u">
-              <T en="Call" mr="फोन करा" /> {shop.phoneDisplay}
+            <a href={`tel:${phone.tel}`} className="link-u">
+              <T en="Call" mr="फोन करा" /> {phone.display}
             </a>
             <span aria-hidden="true" className="text-stone-500">
               |
