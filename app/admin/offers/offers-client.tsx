@@ -64,7 +64,10 @@ export default function OffersAdmin() {
   const [brand, setBrand] = useState("");
   const [category, setCategory] = useState("");
   const [endsAt, setEndsAt] = useState("");
-  const [preview, setPreview] = useState<number | null>(null);
+  const [preview, setPreview] = useState<{
+    priced: number;
+    unpriced: number;
+  } | null>(null);
 
   const [confirmStart, setConfirmStart] = useState(false);
   const [endTarget, setEndTarget] = useState<Offer | "all" | null>(null);
@@ -112,14 +115,25 @@ export default function OffersAdmin() {
         queueMicrotask(() => setPreview(null));
         return;
       }
-      let q = supabase
-        .from("products")
-        .select("id", { count: "exact", head: true })
-        .is("deleted_at", null);
-      if (needsBrand) q = q.eq("brand", brand);
-      if (needsCategory) q = q.eq("category", category);
-      const { count } = await q;
-      if (!cancelled) setPreview(count ?? 0);
+      const scopeFilter = (gtZero: boolean) => {
+        let q = supabase
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .is("deleted_at", null);
+        if (needsBrand) q = q.eq("brand", brand);
+        if (needsCategory) q = q.eq("category", category);
+        return gtZero ? q.gt("regular_price", 0) : q.lte("regular_price", 0);
+      };
+      const [pricedRes, unpricedRes] = await Promise.all([
+        scopeFilter(true),
+        scopeFilter(false),
+      ]);
+      if (!cancelled) {
+        setPreview({
+          priced: pricedRes.count ?? 0,
+          unpriced: unpricedRes.count ?? 0,
+        });
+      }
     })();
     return () => {
       cancelled = true;
@@ -136,7 +150,11 @@ export default function OffersAdmin() {
     if (!endsAt) return "Choose when the offer ends.";
     if (new Date(endsAt).getTime() <= Date.now())
       return "The end time must be in the future.";
-    if (preview === 0) return "No products match that selection.";
+    if (preview && preview.priced === 0) {
+      return preview.unpriced > 0
+        ? "These products are currently ₹0 (Price on request). Add a regular price (> ₹0) in Products before starting a discount offer."
+        : "No priced products match that selection.";
+    }
     return null;
   }
 
@@ -164,7 +182,11 @@ export default function OffersAdmin() {
     setBusy(false);
     setConfirmStart(false);
     if (err) {
-      setError(err.message);
+      setError(
+        err.message.toLowerCase().includes("no products matched")
+          ? "No priced products match that selection. Add a regular price (> ₹0) in Products before starting a discount offer."
+          : err.message,
+      );
       return;
     }
     setSuccess(`“${name.trim()}” is live on ${data} products.`);
@@ -184,7 +206,11 @@ export default function OffersAdmin() {
     setBusy(false);
     setEndTarget(null);
     if (err) {
-      setError(err.message);
+      setError(
+        err.message.toLowerCase().includes("no products matched")
+          ? "No priced products match that selection. Add a regular price (> ₹0) in Products before starting a discount offer."
+          : err.message,
+      );
       return;
     }
     setSuccess(
@@ -336,11 +362,27 @@ export default function OffersAdmin() {
             <div className="rounded-lg bg-stone-50 px-4 py-3 text-sm text-stone-700">
               {preview === null ? (
                 "Choose what the offer applies to."
-              ) : (
+              ) : preview.priced > 0 ? (
                 <>
-                  This will discount <strong>{preview}</strong>{" "}
-                  {preview === 1 ? "product" : "products"}.
+                  This will discount <strong>{preview.priced}</strong>{" "}
+                  {preview.priced === 1 ? "product" : "products"}.
+                  {preview.unpriced > 0 && (
+                    <p className="mt-1 text-xs text-amber-700">
+                      {preview.unpriced}{" "}
+                      {preview.unpriced === 1 ? "product is" : "products are"}{" "}
+                      priced at ₹0 (Price on request) and will be skipped.
+                    </p>
+                  )}
                 </>
+              ) : preview.unpriced > 0 ? (
+                <p className="text-amber-800">
+                  <strong>{preview.unpriced}</strong>{" "}
+                  {preview.unpriced === 1 ? "product is" : "products are"}{" "}
+                  currently ₹0 (Price on request). Set regular prices in{" "}
+                  <strong>Products</strong> first to run a % discount.
+                </p>
+              ) : (
+                "No products match that selection."
               )}
               <p className="mt-1 text-xs text-stone-500">
                 Products already on an offer will move to this one.
@@ -420,8 +462,8 @@ export default function OffersAdmin() {
         title="Start this offer?"
         message={
           <>
-            <strong>{name.trim()}</strong>: {percent}% off on {preview ?? 0}{" "}
-            products
+            <strong>{name.trim()}</strong>: {percent}% off on{" "}
+            {preview?.priced ?? 0} products
             {needsBrand && brand ? ` from ${brand}` : ""}
             {needsCategory && category ? ` in ${category}` : ""}, ending{" "}
             {endsAt
