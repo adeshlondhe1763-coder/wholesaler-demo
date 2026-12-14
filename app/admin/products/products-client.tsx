@@ -248,9 +248,14 @@ export default function ProductsAdmin() {
         title="Products"
         subtitle="Search, filter and update your catalogue"
         actions={
-          <Link href="/admin/products/new" className={btn.primary}>
-            <Icon name="plus" className="size-4" /> Add product
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/admin/import" className={btn.secondary}>
+              <Icon name="upload" className="size-4" /> Import Excel
+            </Link>
+            <Link href="/admin/products/new" className={btn.primary}>
+              <Icon name="plus" className="size-4" /> Add product
+            </Link>
+          </div>
         }
       />
 
