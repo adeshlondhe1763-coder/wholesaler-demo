@@ -67,15 +67,22 @@ const stockLabel: Record<StockStatus, string> = {
   out_of_stock: "Out of stock",
 };
 
-function isMissingMigrationError(message: string | undefined | null): boolean {
-  if (!message) return false;
-  return (
-    message.includes("start_import_batch") ||
-    message.includes("import_products_batch") ||
-    message.includes("import_batches") ||
-    message.includes("undo_import_batch") ||
-    message.includes("schema cache")
-  );
+type SetupIssue = "missing_schema" | "missing_grants" | null;
+
+function classifySetupError(message: string | undefined | null): SetupIssue {
+  if (!message) return null;
+  const lower = message.toLowerCase();
+  if (lower.includes("permission denied")) {
+    return "missing_grants";
+  }
+  if (
+    lower.includes("does not exist") ||
+    lower.includes("could not find") ||
+    lower.includes("schema cache")
+  ) {
+    return "missing_schema";
+  }
+  return null;
 }
 
 function loadSavedMapping(): ColumnMapping | null {
@@ -100,7 +107,8 @@ function saveMapping(mapping: ColumnMapping) {
 type SnapshotResult = {
   products: ExistingCatalogProduct[];
   lastBatch: LastBatch | null;
-  migrationMissing: boolean;
+  setupIssue: SetupIssue;
+  setupDetail: string | null;
   error: string | null;
 };
 
@@ -135,7 +143,8 @@ async function fetchCatalogSnapshot(): Promise<SnapshotResult> {
       return {
         products: [],
         lastBatch: null,
-        migrationMissing: false,
+        setupIssue: null,
+        setupDetail: null,
         error: prodErr.message,
       };
     }
@@ -154,18 +163,21 @@ async function fetchCatalogSnapshot(): Promise<SnapshotResult> {
     .limit(1);
 
   if (batchErr) {
-    if (isMissingMigrationError(batchErr.message)) {
+    const issue = classifySetupError(batchErr.message);
+    if (issue) {
       return {
         products: all,
         lastBatch: null,
-        migrationMissing: true,
+        setupIssue: issue,
+        setupDetail: batchErr.message,
         error: null,
       };
     }
     return {
       products: all,
       lastBatch: null,
-      migrationMissing: false,
+      setupIssue: null,
+      setupDetail: null,
       error: batchErr.message,
     };
   }
@@ -173,7 +185,8 @@ async function fetchCatalogSnapshot(): Promise<SnapshotResult> {
   return {
     products: all,
     lastBatch: (batchData?.[0] as LastBatch | undefined) ?? null,
-    migrationMissing: false,
+    setupIssue: null,
+    setupDetail: null,
     error: null,
   };
 }
@@ -183,7 +196,8 @@ export default function ImportProductsAdmin() {
     null,
   );
   const [lastBatch, setLastBatch] = useState<LastBatch | null>(null);
-  const [migrationMissing, setMigrationMissing] = useState(false);
+  const [setupIssue, setSetupIssue] = useState<SetupIssue>(null);
+  const [setupDetail, setSetupDetail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -209,7 +223,8 @@ export default function ImportProductsAdmin() {
       return;
     }
     setExistingProducts(res.products);
-    setMigrationMissing(res.migrationMissing);
+    setSetupIssue(res.setupIssue);
+    setSetupDetail(res.setupDetail);
     setLastBatch(res.lastBatch);
   }
 
@@ -343,10 +358,14 @@ export default function ImportProductsAdmin() {
       );
 
       if (startErr || typeof batchId !== "number") {
-        if (isMissingMigrationError(startErr?.message)) {
-          setMigrationMissing(true);
+        const issue = classifySetupError(startErr?.message);
+        if (issue) {
+          setSetupIssue(issue);
+          setSetupDetail(startErr?.message ?? null);
           throw new Error(
-            "Import functions are not installed yet. Run supabase/migrations/20261213_import_readiness.sql first.",
+            issue === "missing_grants"
+              ? "Import permissions are missing in Supabase. Run supabase/migrations/20261216_import_grants.sql first."
+              : "Import functions or schema cache were not found in Supabase. Run supabase/migrations/20261213_import_readiness.sql and 20261216_import_grants.sql first.",
           );
         }
         throw new Error(startErr?.message || "Failed to start import batch.");
@@ -529,15 +548,44 @@ export default function ImportProductsAdmin() {
         }
       />
 
-      {migrationMissing && (
+      {setupIssue === "missing_grants" && (
         <div className="mb-4">
           <Alert tone="warning">
-            Import tables/functions were not found in Supabase yet. Run{" "}
-            <code className="font-mono text-xs">
-              supabase/migrations/20261213_import_readiness.sql
-            </code>{" "}
-            in the Supabase SQL Editor before running an import. You can still
-            download the sample Excel file and test column mapping/preview now.
+            <p>
+              Import permissions are missing for admin accounts. Run{" "}
+              <code className="font-mono text-xs">
+                supabase/migrations/20261216_import_grants.sql
+              </code>{" "}
+              in your Supabase SQL Editor and refresh this page.
+            </p>
+            {setupDetail && (
+              <p className="mt-1 font-mono text-xs opacity-80">
+                Supabase returned: {setupDetail}
+              </p>
+            )}
+          </Alert>
+        </div>
+      )}
+
+      {setupIssue === "missing_schema" && (
+        <div className="mb-4">
+          <Alert tone="warning">
+            <p>
+              Import tables/functions were not found in Supabase yet. Run{" "}
+              <code className="font-mono text-xs">
+                supabase/migrations/20261213_import_readiness.sql
+              </code>{" "}
+              and{" "}
+              <code className="font-mono text-xs">
+                supabase/migrations/20261216_import_grants.sql
+              </code>{" "}
+              in the Supabase SQL Editor before running an import.
+            </p>
+            {setupDetail && (
+              <p className="mt-1 font-mono text-xs opacity-80">
+                Supabase returned: {setupDetail}
+              </p>
+            )}
           </Alert>
         </div>
       )}
@@ -603,10 +651,22 @@ export default function ImportProductsAdmin() {
           </div>
 
           {fileName && parsedData && (
-            <p className="mt-3 text-xs text-stone-600">
-              Loaded <strong>{fileName}</strong> — {parsedData.rows.length} data
-              rows across {parsedData.headers.length} columns.
-            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-stone-600">
+              <span>
+                Loaded <strong>{fileName}</strong> — {parsedData.rows.length}{" "}
+                data rows across {parsedData.headers.length} columns.
+              </span>
+              {preview && (
+                <a
+                  href="#import-preview"
+                  className="font-semibold text-brand-800 underline underline-offset-2"
+                >
+                  Jump to preview ({preview.newRows.length} new,{" "}
+                  {preview.updatedRows.length} update,{" "}
+                  {preview.errors.length} errors ↓)
+                </a>
+              )}
+            </div>
           )}
         </Card>
 
@@ -657,7 +717,7 @@ export default function ImportProductsAdmin() {
           <button
             type="button"
             onClick={() => setConfirmUndo(true)}
-            disabled={running || undoing || migrationMissing}
+            disabled={running || undoing || setupIssue !== null}
             className={btn.dangerOutline}
           >
             Undo last import
@@ -726,7 +786,7 @@ export default function ImportProductsAdmin() {
       )}
 
       {preview && (
-        <div className="mt-6 space-y-6">
+        <div id="import-preview" className="mt-6 space-y-6">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="p-4">
               <div className="text-xs font-medium text-stone-500">
@@ -808,7 +868,7 @@ export default function ImportProductsAdmin() {
               <button
                 type="button"
                 onClick={handleRunImport}
-                disabled={running || actionableCount === 0 || migrationMissing}
+                disabled={running || actionableCount === 0 || setupIssue !== null}
                 className={btn.primary}
               >
                 {running
