@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { refreshCatalogFacets } from "../../../lib/revalidate";
 import { supabase } from "../../../lib/supabase";
 import {
+  resolveProductPacks,
   resolveStockStatus,
   rupees,
   type StockStatus,
@@ -28,6 +29,7 @@ type Row = {
   brand: string;
   category: string;
   pack_size: string | null;
+  pack_prices?: unknown;
   potency: string | null;
   regular_price: number;
   sale_price: number | null;
@@ -41,7 +43,7 @@ type Row = {
 const PAGE = 25;
 const colsLegacy =
   "id, name, brand, category, pack_size, potency, regular_price, sale_price, sale_ends_at, in_stock, stock_qty, image_url";
-const colsWithStatus = `${colsLegacy}, stock_status`;
+const colsWithStatus = `${colsLegacy}, stock_status, pack_prices`;
 const statuses = [
   ["all", "All products"],
   ["in", "In stock"],
@@ -363,23 +365,42 @@ export default function ProductsAdmin() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      {onOffer ? (
-                        <div>
-                          <span className="font-semibold text-emerald-700">
-                            {rupees(r.sale_price as number)}
-                          </span>{" "}
-                          <span className="text-xs text-rose-600 line-through">
+                      {(() => {
+                        const resolved = resolveProductPacks(r);
+                        if (resolved.hasDistinctPrices) {
+                          return (
+                            <div>
+                              <span className="font-medium text-stone-900">
+                                {rupees(resolved.minUnitPrice)} –{" "}
+                                {rupees(resolved.maxUnitPrice)}
+                              </span>
+                              <div className="mt-0.5 text-[11px] text-stone-500">
+                                {resolved.packs.length} pack sizes
+                              </div>
+                            </div>
+                          );
+                        }
+                        if (onOffer) {
+                          return (
+                            <div>
+                              <span className="font-semibold text-emerald-700">
+                                {rupees(r.sale_price as number)}
+                              </span>{" "}
+                              <span className="text-xs text-rose-600 line-through">
+                                {rupees(r.regular_price)}
+                              </span>
+                              <div className="mt-0.5">
+                                <Badge tone="red">Offer</Badge>
+                              </div>
+                            </div>
+                          );
+                        }
+                        return (
+                          <span className="font-medium text-stone-900">
                             {rupees(r.regular_price)}
                           </span>
-                          <div className="mt-0.5">
-                            <Badge tone="red">Offer</Badge>
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="font-medium text-stone-900">
-                          {rupees(r.regular_price)}
-                        </span>
-                      )}
+                        );
+                      })()}
                     </td>
                     <td className="px-4 py-3">
                       {stockState === "out_of_stock" ? (

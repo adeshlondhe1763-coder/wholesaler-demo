@@ -1,5 +1,11 @@
 import Papa from "papaparse";
-import { resolveStockStatus, type StockStatus } from "./pricing";
+import {
+  parsePackPrices,
+  resolveStockStatus,
+  splitPackLabels,
+  type PackPriceEntry,
+  type StockStatus,
+} from "./pricing";
 
 export type CatalogTargetField =
   | "marg_code"
@@ -8,6 +14,7 @@ export type CatalogTargetField =
   | "category"
   | "potency"
   | "pack_size"
+  | "pack_prices"
   | "regular_price"
   | "stock_status"
   | "stock_qty";
@@ -26,6 +33,7 @@ export type ExistingCatalogProduct = {
   brand: string | null;
   category: string | null;
   pack_size: string | null;
+  pack_prices?: unknown;
   potency: string | null;
   regular_price: number;
   in_stock: boolean;
@@ -41,6 +49,7 @@ export type NormalizedCatalogRow = {
   category?: string | null;
   potency?: string | null;
   pack_size?: string | null;
+  pack_prices?: PackPriceEntry[];
   regular_price?: number;
   stock_qty?: number | null;
 };
@@ -53,6 +62,7 @@ export type CatalogPreviewNewRow = {
   category: string | null;
   potency: string | null;
   pack_size: string | null;
+  pack_prices: PackPriceEntry[];
   regular_price: number;
   stock_qty: number | null;
   stock_status: StockStatus;
@@ -176,14 +186,27 @@ export const CATALOG_FIELD_DEFS: {
     key: "pack_size",
     label: "Pack size",
     required: "optional",
-    hint: "Example: 30 ml, 100 ml, 25 g, Pack of 25 g",
+    hint: "Example: 30 ml, 100 ml, or 60 ml / 115 ml",
     aliases: ["pack_size", "pack size", "pack", "packing", "size", "unit", "volume"],
+  },
+  {
+    key: "pack_prices",
+    label: "Pack prices (multi-pack)",
+    required: "optional",
+    hint: "Optional: e.g. 60 ml: 95 | 115 ml: 145 | 180 ml: 210",
+    aliases: [
+      "pack_prices",
+      "pack prices",
+      "pack pricing",
+      "size prices",
+      "pack rates",
+    ],
   },
   {
     key: "regular_price",
     label: "MRP / Price (₹)",
     required: "new_only",
-    hint: "Required for new medicines (numbers only or ₹)",
+    hint: "Number (e.g. 110) or slash-matched per pack (e.g. 95 / 145)",
     aliases: [
       "regular_price",
       "regular price",
@@ -335,6 +358,133 @@ function parsePrice(raw: string): { ok: true; value: number } | { ok: false; rea
   return { ok: true, value: Math.round(num * 100) / 100 };
 }
 
+function parsePackPricingRow(
+  rawPackPrices: string,
+  rawPackSize: string,
+  rawPrice: string,
+):
+  | {
+      ok: true;
+      packPrices: PackPriceEntry[];
+      packSize: string | null;
+      regularPrice: number | null;
+    }
+  | { ok: false; reason: string } {
+  const trimmedPackPrices = rawPackPrices.trim();
+  if (trimmedPackPrices) {
+    if (trimmedPackPrices.startsWith("[")) {
+      const parsed = parsePackPrices(trimmedPackPrices);
+      if (parsed.length === 0) {
+        return { ok: false, reason: `Invalid JSON in pack_prices` };
+      }
+      const positives = parsed.map((p) => p.price).filter((p) => p > 0);
+      return {
+        ok: true,
+        packPrices: parsed,
+        packSize: parsed.map((p) => p.pack).join(" / "),
+        regularPrice: positives.length > 0 ? Math.min(...positives) : parsed[0].price,
+      };
+    }
+
+    const segments = trimmedPackPrices
+      .split(/\s*[|;]\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const out: PackPriceEntry[] = [];
+    const seen = new Set<string>();
+    for (const seg of segments) {
+      const sepIdx = seg.search(/[:=]/);
+      if (sepIdx <= 0) {
+        return {
+          ok: false,
+          reason: `Invalid pack_prices entry "${seg}" (use "60 ml: 95 | 115 ml: 145")`,
+        };
+      }
+      const pack = seg.slice(0, sepIdx).trim();
+      const priceText = seg.slice(sepIdx + 1).trim();
+      if (!pack) {
+        return { ok: false, reason: `Blank pack name in "${seg}"` };
+      }
+      if (seen.has(pack.toLowerCase())) {
+        return { ok: false, reason: `Duplicate pack "${pack}" in pack_prices` };
+      }
+      seen.add(pack.toLowerCase());
+      const pRes = parsePrice(priceText);
+      if (!pRes.ok) {
+        return { ok: false, reason: `Invalid price for "${pack}": ${pRes.reason}` };
+      }
+      out.push({ pack, price: pRes.value });
+    }
+    const positives = out.map((p) => p.price).filter((p) => p > 0);
+    return {
+      ok: true,
+      packPrices: out,
+      packSize: out.map((p) => p.pack).join(" / "),
+      regularPrice:
+        positives.length > 0 ? Math.min(...positives) : (out[0]?.price ?? 0),
+    };
+  }
+
+  const trimmedPrice = rawPrice.trim();
+  const packLabels = splitPackLabels(rawPackSize);
+  if (trimmedPrice.includes("/") && packLabels.length > 1) {
+    const priceParts = trimmedPrice.split(/\s*\/\s*/).map((s) => s.trim());
+    if (priceParts.length !== packLabels.length) {
+      return {
+        ok: false,
+        reason: `Pack sizes count (${packLabels.length}) does not match prices count (${priceParts.length})`,
+      };
+    }
+    const out: PackPriceEntry[] = [];
+    for (let i = 0; i < packLabels.length; i += 1) {
+      const pRes = parsePrice(priceParts[i]);
+      if (!pRes.ok) {
+        return { ok: false, reason: `Invalid price for "${packLabels[i]}": ${pRes.reason}` };
+      }
+      out.push({ pack: packLabels[i], price: pRes.value });
+    }
+    const positives = out.map((p) => p.price).filter((p) => p > 0);
+    return {
+      ok: true,
+      packPrices: out,
+      packSize: packLabels.join(" / "),
+      regularPrice: positives.length > 0 ? Math.min(...positives) : out[0].price,
+    };
+  }
+
+  if (!trimmedPrice) {
+    return {
+      ok: true,
+      packPrices: [],
+      packSize: rawPackSize.trim() || null,
+      regularPrice: null,
+    };
+  }
+
+  const single = parsePrice(trimmedPrice);
+  if (!single.ok) return single;
+  return {
+    ok: true,
+    packPrices: [],
+    packSize: rawPackSize.trim() || null,
+    regularPrice: single.value,
+  };
+}
+
+function packPricesEqual(a: PackPriceEntry[], b: PackPriceEntry[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (
+      a[i].pack !== b[i].pack ||
+      a[i].price !== b[i].price ||
+      (a[i].sale_price ?? null) !== (b[i].sale_price ?? null)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function parseStockValue(
   rawStatus: string,
   rawQty: string,
@@ -413,15 +563,30 @@ export function buildCatalogImportPreview(
   if (mapping.name) mappedDbColumns.push("name");
   if (mapping.brand) mappedDbColumns.push("brand");
   if (mapping.category) mappedDbColumns.push("category");
-  if (mapping.pack_size) mappedDbColumns.push("pack_size");
+  if (mapping.pack_size || mapping.pack_prices) mappedDbColumns.push("pack_size");
+  if (mapping.pack_prices) mappedDbColumns.push("pack_prices");
   if (mapping.potency) mappedDbColumns.push("potency");
-  if (mapping.regular_price) mappedDbColumns.push("regular_price");
+  if (mapping.regular_price || mapping.pack_prices) mappedDbColumns.push("regular_price");
   if (mapping.stock_qty || mapping.stock_status) mappedDbColumns.push("stock_qty");
 
   const newRows: CatalogPreviewNewRow[] = [];
   const updatedRows: CatalogPreviewUpdatedRow[] = [];
   const errors: CatalogPreviewErrorRow[] = [];
   let unchangedCount = 0;
+
+  // Also ensure pack_prices is marked mapped if any row uses slash-separated prices
+  const usesSlashPackPrices = Boolean(
+    mapping.pack_size &&
+      mapping.regular_price &&
+      rows.some(
+        (r) =>
+          (r[mapping.pack_size!] ?? "").includes("/") &&
+          (r[mapping.regular_price!] ?? "").includes("/"),
+      ),
+  );
+  if (usesSlashPackPrices && !mappedDbColumns.includes("pack_prices")) {
+    mappedDbColumns.push("pack_prices");
+  }
 
   // Track marg_code occurrences in the uploaded file so duplicates fail cleanly.
   const codeCounts = new Map<string, number>();
@@ -521,27 +686,39 @@ export function buildCatalogImportPreview(
       const nextPotency = mapping.potency
         ? (row[mapping.potency] ?? "").trim() || null
         : existing.potency;
-      const nextPackSize = mapping.pack_size
-        ? (row[mapping.pack_size] ?? "").trim() || null
-        : existing.pack_size;
-
-      let nextPrice = Number(existing.regular_price);
-      if (mapping.regular_price) {
-        const rawPrice = (row[mapping.regular_price] ?? "").trim();
-        if (rawPrice !== "") {
-          const priceRes = parsePrice(rawPrice);
-          if (!priceRes.ok) {
-            errors.push({
-              rowNumber,
-              marg_code: rawCode,
-              name: nextName,
-              reason: priceRes.reason,
-            });
-            continue;
-          }
-          nextPrice = priceRes.value;
-        }
+      const rawPackSize = mapping.pack_size ? (row[mapping.pack_size] ?? "") : "";
+      const rawPackPrices = mapping.pack_prices ? (row[mapping.pack_prices] ?? "") : "";
+      const rawPrice = mapping.regular_price ? (row[mapping.regular_price] ?? "") : "";
+      const packRes = parsePackPricingRow(
+        rawPackPrices,
+        mapping.pack_size ? rawPackSize : (existing.pack_size ?? ""),
+        rawPrice,
+      );
+      if (!packRes.ok) {
+        errors.push({
+          rowNumber,
+          marg_code: rawCode,
+          name: nextName,
+          reason: packRes.reason,
+        });
+        continue;
       }
+
+      const nextPackSize =
+        packRes.packPrices.length > 0
+          ? packRes.packSize
+          : mapping.pack_size
+            ? packRes.packSize
+            : existing.pack_size;
+      const existingPackPrices = parsePackPrices(existing.pack_prices);
+      const nextPackPrices =
+        mapping.pack_prices || packRes.packPrices.length > 0
+          ? packRes.packPrices
+          : existingPackPrices;
+      const nextPrice =
+        packRes.regularPrice !== null
+          ? packRes.regularPrice
+          : Number(existing.regular_price);
 
       const oldStockStatus = resolveStockStatus(
         existing.in_stock,
@@ -580,10 +757,22 @@ export function buildCatalogImportPreview(
       if (mapping.potency && !nullableTextEqual(nextPotency, existing.potency)) {
         changedFields.push("potency");
       }
-      if (mapping.pack_size && !nullableTextEqual(nextPackSize, existing.pack_size)) {
+      if (
+        (mapping.pack_size || mapping.pack_prices) &&
+        !nullableTextEqual(nextPackSize, existing.pack_size)
+      ) {
         changedFields.push("pack_size");
       }
-      if (mapping.regular_price && nextPrice !== Number(existing.regular_price)) {
+      if (
+        (mapping.pack_prices || packRes.packPrices.length > 0) &&
+        !packPricesEqual(nextPackPrices, existingPackPrices)
+      ) {
+        changedFields.push("pack_prices");
+      }
+      if (
+        (mapping.regular_price || packRes.packPrices.length > 0) &&
+        nextPrice !== Number(existing.regular_price)
+      ) {
         changedFields.push("regular_price");
       }
       if (hasStockMapping) {
@@ -614,8 +803,9 @@ export function buildCatalogImportPreview(
       if (mapping.brand) payload.brand = nextBrand;
       if (mapping.category) payload.category = nextCategory;
       if (mapping.potency) payload.potency = nextPotency;
-      if (mapping.pack_size) payload.pack_size = nextPackSize;
-      if (mapping.regular_price) payload.regular_price = nextPrice;
+      if (mapping.pack_size || mapping.pack_prices) payload.pack_size = nextPackSize;
+      if (mappedDbColumns.includes("pack_prices")) payload.pack_prices = nextPackPrices;
+      if (mapping.regular_price || mapping.pack_prices) payload.regular_price = nextPrice;
       if (hasStockMapping) payload.stock_qty = effectiveStockQty;
 
       updatedRows.push({
@@ -644,23 +834,35 @@ export function buildCatalogImportPreview(
         });
         continue;
       }
-      if (!mapping.regular_price) {
+      if (!mapping.regular_price && !mapping.pack_prices) {
         errors.push({
           rowNumber,
           marg_code: rawCode,
           name: rawName,
-          reason: "regular_price column is required for new products",
+          reason: "regular_price or pack_prices column is required for new products",
         });
         continue;
       }
 
-      const priceRes = parsePrice(row[mapping.regular_price] ?? "");
-      if (!priceRes.ok) {
+      const rawPackSize = mapping.pack_size ? (row[mapping.pack_size] ?? "") : "";
+      const rawPackPrices = mapping.pack_prices ? (row[mapping.pack_prices] ?? "") : "";
+      const rawPrice = mapping.regular_price ? (row[mapping.regular_price] ?? "") : "";
+      const packRes = parsePackPricingRow(rawPackPrices, rawPackSize, rawPrice);
+      if (!packRes.ok) {
         errors.push({
           rowNumber,
           marg_code: rawCode,
           name: rawName,
-          reason: priceRes.reason,
+          reason: packRes.reason,
+        });
+        continue;
+      }
+      if (packRes.regularPrice === null) {
+        errors.push({
+          rowNumber,
+          marg_code: rawCode,
+          name: rawName,
+          reason: "regular_price is blank",
         });
         continue;
       }
@@ -668,14 +870,20 @@ export function buildCatalogImportPreview(
       const brand = mapping.brand ? (row[mapping.brand] ?? "").trim() || null : null;
       const category = mapping.category ? (row[mapping.category] ?? "").trim() || null : null;
       const potency = mapping.potency ? (row[mapping.potency] ?? "").trim() || null : null;
-      const packSize = mapping.pack_size ? (row[mapping.pack_size] ?? "").trim() || null : null;
+      const packSize = packRes.packSize;
+      const packPrices = packRes.packPrices;
       const newStockStatus: StockStatus = parsedStockStatus ?? "in_stock";
 
-      const payload: NormalizedCatalogRow = { marg_code: rawCode, name: rawName, regular_price: priceRes.value };
+      const payload: NormalizedCatalogRow = {
+        marg_code: rawCode,
+        name: rawName,
+        regular_price: packRes.regularPrice,
+      };
       if (mapping.brand) payload.brand = brand;
       if (mapping.category) payload.category = category;
       if (mapping.potency) payload.potency = potency;
-      if (mapping.pack_size) payload.pack_size = packSize;
+      if (mapping.pack_size || mapping.pack_prices) payload.pack_size = packSize;
+      if (mappedDbColumns.includes("pack_prices")) payload.pack_prices = packPrices;
       if (hasStockMapping) payload.stock_qty = parsedStockQty;
 
       newRows.push({
@@ -686,7 +894,8 @@ export function buildCatalogImportPreview(
         category,
         potency,
         pack_size: packSize,
-        regular_price: priceRes.value,
+        pack_prices: packPrices,
+        regular_price: packRes.regularPrice,
         stock_qty: parsedStockQty,
         stock_status: newStockStatus,
         payload,
@@ -719,13 +928,14 @@ export function buildSampleWorkbookSheets() {
     { ...headerStyle, value: "potency" },
     { ...headerStyle, value: "pack_size" },
     { ...headerStyle, value: "regular_price" },
+    { ...headerStyle, value: "pack_prices" },
     { ...headerStyle, value: "stock_status" },
   ];
 
   const sampleRows = [
-    ["SBL-ARN-200-30", "Arnica Montana", "SBL", "Dilutions", "200C", "30 ml", 110, "in_stock"],
-    ["SBL-NIX-TAB-25", "Nixocid Tablets", "SBL", "Tablets", "", "25 g", 160, "low_stock"],
-    ["BAK-ALF-TON-450", "Alfalfa Tonic", "Bakson", "Tonics & Syrups", "", "450 ml", 265, "out_of_stock"],
+    ["SBL-ARN-200-30", "Arnica Montana", "SBL", "Dilutions", "200C", "30 ml", 110, "", "in_stock"],
+    ["SBL-NIX-TAB-25", "Nixocid Tablets", "SBL", "Tablets", "", "25 gm / 450 gm", 160, "25 gm: 160 | 450 gm: 980", "low_stock"],
+    ["SBL-STOB-MULTI", "Stobal + Cough Syrup", "SBL", "Tonics & Syrups", "", "60 ml / 115 ml / 180 ml", 95, "60 ml: 95 | 115 ml: 145 | 180 ml: 210", "in_stock"],
   ].map((r) =>
     r.map((cell) =>
       typeof cell === "number"
@@ -782,7 +992,13 @@ export function buildSampleWorkbookSheets() {
       "regular_price",
       "Required for new products",
       "110",
-      "MRP in rupees (numbers only, e.g. 110 or 160.50).",
+      "MRP in rupees (numbers only, e.g. 110). Or put slash-matched pack prices (e.g. 95 / 145) matching pack_size.",
+    ],
+    [
+      "pack_prices",
+      "Optional (multi-pack)",
+      "60 ml: 95 | 115 ml: 145",
+      "Use when one product card has multiple pack sizes with different prices. Format: Pack: Price | Pack: Price",
     ],
     [
       "stock_status",
@@ -808,8 +1024,9 @@ export function buildSampleWorkbookSheets() {
         { width: 14 },
         { width: 20 },
         { width: 12 },
-        { width: 14 },
+        { width: 24 },
         { width: 15 },
+        { width: 38 },
         { width: 16 },
       ],
     },

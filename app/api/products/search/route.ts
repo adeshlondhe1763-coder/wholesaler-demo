@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCachedSettings } from "../../../../lib/catalogCache";
-import { isSaleActive } from "../../../../lib/pricing";
+import { resolveProductPacks } from "../../../../lib/pricing";
 import {
   PRODUCT_CARD_COLS,
   PRODUCT_CARD_COLS_LEGACY,
@@ -14,6 +14,7 @@ import {
 import { supabase } from "../../../../lib/supabase";
 
 type ApiRow = SearchableProduct & {
+  pack_prices?: unknown;
   regular_price: number;
   sale_price: number | null;
   sale_ends_at: string | null;
@@ -120,7 +121,11 @@ export async function GET(request: Request) {
     item: ApiRow,
     matchKind: "exact" | "partial" | "fuzzy" | "similar",
   ) => {
-    const onSale = isSaleActive(item.sale_price, item.sale_ends_at);
+    const resolved = resolveProductPacks(item);
+    const defaultPack = resolved.packs[0];
+    const startingPrice = resolved.hasDistinctPrices
+      ? resolved.minUnitPrice
+      : defaultPack.unitPrice;
     return {
       id: item.id,
       name: item.name,
@@ -132,11 +137,8 @@ export async function GET(request: Request) {
       stock_status: item.stock_status ?? null,
       image_url: item.image_url,
       matchKind,
-      price: showPrices
-        ? onSale && item.sale_price !== null
-          ? Number(item.sale_price)
-          : Number(item.regular_price)
-        : null,
+      hasPriceRange: resolved.hasDistinctPrices,
+      price: showPrices ? startingPrice : null,
     };
   };
 

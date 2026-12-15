@@ -119,7 +119,7 @@ async function fetchCatalogSnapshot(): Promise<SnapshotResult> {
     let { data, error: prodErr } = await supabase
       .from("products")
       .select(
-        "id, marg_code, name, brand, category, pack_size, potency, regular_price, in_stock, stock_qty, stock_status, deleted_at",
+        "id, marg_code, name, brand, category, pack_size, pack_prices, potency, regular_price, in_stock, stock_qty, stock_status, deleted_at",
       )
       .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
@@ -135,6 +135,7 @@ async function fetchCatalogSnapshot(): Promise<SnapshotResult> {
       data = (legacy.data ?? []).map((row) => ({
         ...row,
         stock_status: null,
+        pack_prices: [],
       }));
       prodErr = legacy.error;
     }
@@ -214,6 +215,7 @@ export default function ImportProductsAdmin() {
 
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  const [showAllPreviewRows, setShowAllPreviewRows] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -898,7 +900,10 @@ export default function ImportProductsAdmin() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 bg-white">
-                    {preview.updatedRows.map((row) => (
+                    {(showAllPreviewRows
+                      ? preview.updatedRows
+                      : preview.updatedRows.slice(0, 200)
+                    ).map((row) => (
                       <tr
                         key={`${row.rowNumber}-${row.marg_code}`}
                         className={row.priceJumpWarning ? "bg-amber-50/70" : ""}
@@ -971,7 +976,10 @@ export default function ImportProductsAdmin() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 bg-white">
-                    {preview.newRows.map((row) => (
+                    {(showAllPreviewRows
+                      ? preview.newRows
+                      : preview.newRows.slice(0, 200)
+                    ).map((row) => (
                       <tr key={`${row.rowNumber}-${row.marg_code}`}>
                         <td className="px-4 py-2.5 text-stone-500">
                           {row.rowNumber}
@@ -994,7 +1002,15 @@ export default function ImportProductsAdmin() {
                             .join(" · ") || "—"}
                         </td>
                         <td className="px-4 py-2.5 font-medium text-stone-900">
-                          {rupees(row.regular_price)}
+                          {row.pack_prices.length > 1 ? (
+                            <span>
+                              {row.pack_prices
+                                .map((p) => `${p.pack}: ${rupees(p.price)}`)
+                                .join(" · ")}
+                            </span>
+                          ) : (
+                            rupees(row.regular_price)
+                          )}
                         </td>
                         <td className="px-4 py-2.5">
                           <Badge tone={stockTone[row.stock_status]}>
@@ -1008,6 +1024,24 @@ export default function ImportProductsAdmin() {
               </div>
             </Card>
           )}
+
+          {!showAllPreviewRows &&
+            (preview.updatedRows.length > 200 ||
+              preview.newRows.length > 200) && (
+              <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-white px-4 py-3 text-xs text-stone-600">
+                <span>
+                  Showing first 200 rows per table so large 1,000+ item
+                  previews stay fast. All rows will still be imported.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAllPreviewRows(true)}
+                  className={btn.small}
+                >
+                  Show all rows
+                </button>
+              </div>
+            )}
 
           {preview.errors.length > 0 && (
             <Card className="overflow-hidden">

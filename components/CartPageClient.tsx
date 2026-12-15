@@ -17,7 +17,11 @@ import {
   type PaymentMethod,
 } from "../lib/orderForm";
 import { supabase } from "../lib/supabase";
-import { isSaleActive, resolveStockStatus, rupees } from "../lib/pricing";
+import {
+  resolvePackPricing,
+  resolveStockStatus,
+  rupees,
+} from "../lib/pricing";
 import { isMissingStockStatusError } from "../lib/productColumns";
 import {
   cartLineKey,
@@ -163,6 +167,8 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
     const fetchCartProducts = async () => {
       type CartCheckRow = {
         id: number | string;
+        pack_size?: string | null;
+        pack_prices?: unknown;
         regular_price: number;
         sale_price: number | null;
         sale_ends_at: string | null;
@@ -173,7 +179,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
       const primary = await supabase
         .from("products")
         .select(
-          "id, regular_price, sale_price, sale_ends_at, in_stock, stock_status, stock_qty",
+          "id, pack_size, pack_prices, regular_price, sale_price, sale_ends_at, in_stock, stock_status, stock_qty",
         )
         .in("id", ids);
       let data = primary.data as CartCheckRow[] | null;
@@ -182,7 +188,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
         const legacy = await supabase
           .from("products")
           .select(
-            "id, regular_price, sale_price, sale_ends_at, in_stock, stock_qty",
+            "id, pack_size, regular_price, sale_price, sale_ends_at, in_stock, stock_qty",
           )
           .in("id", ids);
         data = legacy.data as CartCheckRow[] | null;
@@ -194,6 +200,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
       const gone = new Set<string>();
       const updates: {
         id: CartItem["id"];
+        packSize: string | null;
         unitPrice: number;
         regularPrice: number;
         stockQty: number | null;
@@ -210,17 +217,22 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           gone.add(String(item.id));
           continue;
         }
-        const regularPrice = Number(row.regular_price);
-        const unitPrice = isSaleActive(row.sale_price, row.sale_ends_at)
-          ? Number(row.sale_price)
-          : regularPrice;
+        const resolved = resolvePackPricing(row, item.packSize);
+        const regularPrice = resolved.regularPrice;
+        const unitPrice = resolved.unitPrice;
         if (unitPrice !== item.unitPrice) priceChanged = true;
         if (
           unitPrice !== item.unitPrice ||
           regularPrice !== item.regularPrice ||
           item.stockQty !== null
         ) {
-          updates.push({ id: item.id, unitPrice, regularPrice, stockQty: null });
+          updates.push({
+            id: item.id,
+            packSize: item.packSize,
+            unitPrice,
+            regularPrice,
+            stockQty: null,
+          });
         }
       }
 

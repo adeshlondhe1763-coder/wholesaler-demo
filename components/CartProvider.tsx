@@ -31,6 +31,7 @@ type NewCartItem = Omit<CartItem, "qty">;
 type SavedItem = Omit<CartItem, "regularPrice"> & { regularPrice?: number };
 type PriceUpdate = {
   id: CartItem["id"];
+  packSize?: string | null;
   unitPrice: number;
   regularPrice: number;
   stockQty: number | null;
@@ -201,7 +202,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (updates.length === 0) return;
     setItems((currentItems) =>
       currentItems.map((item) => {
-        const update = updates.find((u) => u.id === item.id);
+        const update = updates.find((u) =>
+          u.packSize !== undefined
+            ? cartLineKey(u.id, u.packSize) ===
+              cartLineKey(item.id, item.packSize)
+            : u.id === item.id,
+        );
         return update
           ? {
               ...item,

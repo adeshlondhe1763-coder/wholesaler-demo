@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
+  resolvePackPricing,
+  resolveProductPacks,
   resolveStockStatus,
   rupees,
   timeLeftLabel,
@@ -22,6 +24,7 @@ export type ProductDetailItem = {
   brand: string | null;
   category: string | null;
   pack_size: string | null;
+  pack_prices?: unknown;
   potency: string | null;
   regular_price: number;
   sale_price: number | null;
@@ -159,19 +162,24 @@ export default function ProductDetailClient({
   const [draft, setDraft] = useState<string | null>(null);
 
   const product = variants.find((v) => v.id === initialId) ?? variants[0];
+  const resolvedProductPacks = useMemo(
+    () => resolveProductPacks(product, nowMs),
+    [product, nowMs],
+  );
   const packOptions = useMemo(() => {
-    if (variants.length > 1 || !product.pack_size) return [];
-    const parts = product.pack_size
-      .split(/\s*\/\s*/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return parts.length > 1 ? parts : [];
-  }, [variants.length, product.pack_size]);
+    if (variants.length > 1) return [];
+    const named = resolvedProductPacks.packs.filter((p) => p.pack !== "");
+    return named.length > 1 ? named : [];
+  }, [variants.length, resolvedProductPacks]);
   const [selectedPack, setSelectedPack] = useState<string>(
-    () => packOptions[0] ?? product.pack_size ?? "",
+    () => packOptions[0]?.pack ?? product.pack_size ?? "",
   );
   const activePack =
     packOptions.length > 0 ? selectedPack : (product.pack_size ?? null);
+  const activePricing = useMemo(
+    () => resolvePackPricing(product, activePack, nowMs),
+    [product, activePack, nowMs],
+  );
   const stockStatus = resolveStockStatus(
     product.in_stock,
     product.stock_status,
@@ -179,23 +187,11 @@ export default function ProductDetailClient({
   );
   const outOfStock = stockStatus === "out_of_stock";
   const isLowStock = stockStatus === "low_stock";
-  const hasPrice = showPrices && Number(product.regular_price) > 0;
-
-  const onSale =
-    hasPrice &&
-    product.sale_price !== null &&
-    product.sale_ends_at !== null &&
-    new Date(product.sale_ends_at).getTime() > nowMs;
-
-  const unitPrice = onSale
-    ? Number(product.sale_price)
-    : Number(product.regular_price);
-
-  const percentOff = onSale
-    ? Math.round(
-        (1 - Number(product.sale_price) / Number(product.regular_price)) * 100,
-      )
-    : 0;
+  const hasPrice = showPrices && activePricing.hasPrice;
+  const onSale = showPrices && activePricing.onSale;
+  const unitPrice = activePricing.unitPrice;
+  const regularPrice = activePricing.regularPrice;
+  const percentOff = activePricing.percentOff;
 
   const endsLabel =
     onSale ? timeLeftLabel(product.sale_ends_at) : null;
@@ -344,10 +340,10 @@ export default function ProductDetailClient({
                   {onSale ? (
                     <>
                       <span className="text-2xl font-bold text-emerald-700 sm:text-3xl">
-                        {rupees(product.sale_price as number)}
+                        {rupees(unitPrice)}
                       </span>
                       <span className="text-base font-medium text-rose-600 line-through">
-                        {rupees(product.regular_price)}
+                        {rupees(regularPrice)}
                       </span>
                       <span className="rounded bg-rose-600/10 px-2 py-0.5 text-xs font-semibold text-rose-700">
                         <T en={`${percentOff}% OFF`} mr={`${percentOff}% सूट`} />
@@ -355,7 +351,7 @@ export default function ProductDetailClient({
                     </>
                   ) : (
                     <span className="text-2xl font-semibold text-stone-900 sm:text-3xl">
-                      {rupees(product.regular_price)}
+                      {rupees(regularPrice)}
                     </span>
                   )}
                 </div>
@@ -418,13 +414,13 @@ export default function ProductDetailClient({
                   <T en="Select pack size" mr="पॅक आकार निवडा" />
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {packOptions.map((pack) => {
-                    const active = pack === activePack;
+                  {packOptions.map((option) => {
+                    const active = option.pack === activePack;
                     return (
                       <button
-                        key={pack}
+                        key={option.pack}
                         type="button"
-                        onClick={() => setSelectedPack(pack)}
+                        onClick={() => setSelectedPack(option.pack)}
                         aria-pressed={active}
                         className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
                           active
@@ -432,7 +428,16 @@ export default function ProductDetailClient({
                             : "border-stone-300 bg-white text-stone-800 hover:border-brand-600 hover:text-brand-700"
                         }`}
                       >
-                        {pack}
+                        <span>{option.pack}</span>
+                        {showPrices && option.hasPrice && (
+                          <span
+                            className={`ml-1.5 text-xs ${
+                              active ? "text-emerald-100" : "text-stone-500"
+                            }`}
+                          >
+                            · {rupees(option.unitPrice)}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -505,7 +510,7 @@ export default function ProductDetailClient({
                   packSize={activePack}
                   potency={product.potency}
                   unitPrice={unitPrice}
-                  regularPrice={Number(product.regular_price)}
+                  regularPrice={regularPrice}
                   category={product.category}
                   imageUrl={product.image_url}
                   qty={qty}

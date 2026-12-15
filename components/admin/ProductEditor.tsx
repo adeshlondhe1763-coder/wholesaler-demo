@@ -2,8 +2,17 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { resolveStockStatus, type StockStatus } from "../../lib/pricing";
-import { isMissingStockStatusError } from "../../lib/productColumns";
+import {
+  parsePackPrices,
+  resolveStockStatus,
+  splitPackLabels,
+  type PackPriceEntry,
+  type StockStatus,
+} from "../../lib/pricing";
+import {
+  isMissingPackPricesError,
+  isMissingStockStatusError,
+} from "../../lib/productColumns";
 import {
   compressProductImage,
   deleteProductImageByPath,
@@ -17,6 +26,21 @@ import { supabase } from "../../lib/supabase";
 import Confirm from "./Confirm";
 import { Alert, Card, Field, Icon, PageHeader, btn, field } from "./ui";
 
+type PackDraft = {
+  pack: string;
+  price: string;
+  sale_price: string;
+};
+
+function normalizePackDrafts(rows: PackDraft[]): PackPriceEntry[] {
+  return rows
+    .map((r) => ({
+      pack: r.pack.trim(),
+      price: r.price.trim() === "" ? 0 : Number(r.price),
+      sale_price: r.sale_price.trim() ? Number(r.sale_price) : null,
+    }))
+    .filter((r) => r.pack !== "");
+}
 type Form = {
   name: string;
   brand: string;
@@ -80,6 +104,8 @@ function friendly(message: string) {
     message.includes("description_mr")
   )
     return "Run the product_descriptions migration first.";
+  if (message.includes("pack_prices"))
+    return "Run the 20261217_pack_prices.sql migration first.";
   return message;
 }
 
@@ -97,6 +123,8 @@ export default function ProductEditor({ productId }: { productId?: number }) {
   const [origImageUrl, setOrigImageUrl] = useState<string | null>(null);
   const [pendingPhoto, setPendingPhoto] = useState<PendingPhoto | null>(null);
   const [hasDescCols, setHasDescCols] = useState(true);
+  const [hasPackPricesCol, setHasPackPricesCol] = useState(true);
+  const [packRows, setPackRows] = useState<PackDraft[]>([]);
   const [loaded, setLoaded] = useState(isNew);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [brands, setBrands] = useState<string[]>([]);
@@ -165,6 +193,36 @@ export default function ProductEditor({ productId }: { productId?: number }) {
         });
         setOrigImageUrl(data.image_url ?? null);
         setHasDescCols("description_en" in data && "description_mr" in data);
+        setHasPackPricesCol("pack_prices" in data);
+        const existingPacks = parsePackPrices(
+          (data as Record<string, unknown>).pack_prices,
+        );
+        if (existingPacks.length > 0) {
+          setPackRows(
+            existingPacks.map((p) => ({
+              pack: p.pack,
+              price: String(p.price),
+              sale_price: p.sale_price == null ? "" : String(p.sale_price),
+            })),
+          );
+        } else {
+          const splitLabels = splitPackLabels(data.pack_size);
+          if (splitLabels.length > 1) {
+            const basePriceStr =
+              data.regular_price && Number(data.regular_price) > 0
+                ? String(data.regular_price)
+                : "";
+            setPackRows(
+              splitLabels.map((label) => ({
+                pack: label,
+                price: basePriceStr,
+                sale_price: "",
+              })),
+            );
+          } else {
+            setPackRows([]);
+          }
+        }
         setF({
           name: data.name ?? "",
           brand: data.brand ?? "",
@@ -232,10 +290,92 @@ export default function ProductEditor({ productId }: { productId?: number }) {
     }
   }
 
+  function addPackRow() {
+    if (packRows.length === 0) {
+      setPackRows([
+        {
+          pack: f.pack_size.trim() || "Pack 1",
+          price: f.regular_price.trim() || "",
+          sale_price: f.sale_price.trim() || "",
+        },
+        { pack: "", price: "", sale_price: "" },
+      ]);
+      return;
+    }
+    setPackRows((prev) => [...prev, { pack: "", price: "", sale_price: "" }]);
+  }
+
+  function updatePackRow(index: number, patch: Partial<PackDraft>) {
+    setPackRows((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row)),
+    );
+  }
+
+  function removePackRow(index: number) {
+    setPackRows((prev) => {
+      const next = prev.filter((_, idx) => idx !== index);
+      if (next.length <= 1) {
+        const lone = next[0];
+        if (lone) {
+          setF((p) => ({
+            ...p,
+            pack_size: lone.pack,
+            regular_price: lone.price || "0",
+            sale_price: lone.sale_price,
+          }));
+        }
+        return [];
+      }
+      return next;
+    });
+  }
+
   function validate(): string | null {
     if (!f.name.trim()) return "Enter the product name.";
     if (!f.brand.trim()) return "Enter the brand.";
     if (!f.category.trim()) return "Enter the category.";
+
+    if (packRows.length > 0) {
+      const seenPacks = new Set<string>();
+      let hasAnySale = false;
+      let anySaleChanged = false;
+      for (let i = 0; i < packRows.length; i += 1) {
+        const row = packRows[i];
+        const label = row.pack.trim();
+        if (!label) return `Enter the pack size name on row ${i + 1}.`;
+        const lower = label.toLowerCase();
+        if (seenPacks.has(lower)) {
+          return `Duplicate pack size "${label}". Each pack must be unique.`;
+        }
+        seenPacks.add(lower);
+
+        const pVal = row.price.trim() === "" ? 0 : Number(row.price);
+        if (!Number.isFinite(pVal) || pVal < 0) {
+          return `Enter a valid regular price for ${label}.`;
+        }
+        if (row.sale_price.trim()) {
+          hasAnySale = true;
+          const sp = Number(row.sale_price);
+          if (!Number.isFinite(sp) || sp < 0) {
+            return `Enter a valid sale price for ${label}.`;
+          }
+          if (sp >= pVal) {
+            return `Sale price for ${label} must be lower than its regular price.`;
+          }
+          anySaleChanged = true;
+        }
+      }
+      if (hasAnySale) {
+        if (!f.sale_ends_at) return "Choose when the sale ends.";
+        const end = new Date(f.sale_ends_at).getTime();
+        const endChanged = end !== time(orig?.sale_ends_at ?? null);
+        if ((isNew || anySaleChanged || endChanged) && end <= Date.now()) {
+          return "The sale end time must be in the future.";
+        }
+      }
+      return null;
+    }
+
     const price = Number(f.regular_price);
     if (f.regular_price.trim() === "" || !Number.isFinite(price) || price < 0)
       return "Enter a valid regular price.";
@@ -290,11 +430,36 @@ export default function ProductEditor({ productId }: { productId?: number }) {
     }
 
     const finalImageUrl = uploadedUrl ?? (f.image_url.trim() || null);
-    const salePrice = f.sale_price.trim() ? Number(f.sale_price) : null;
-    const saleEnd =
-      salePrice !== null && f.sale_ends_at
-        ? new Date(f.sale_ends_at).toISOString()
+    const useMultiPack = packRows.length > 0;
+    const normalizedPacks = useMultiPack ? normalizePackDrafts(packRows) : [];
+    const positivePackPrices = normalizedPacks
+      .map((p) => p.price)
+      .filter((n) => n > 0);
+    const derivedRegularPrice = useMultiPack
+      ? positivePackPrices.length > 0
+        ? Math.min(...positivePackPrices)
+        : 0
+      : Number(f.regular_price);
+    const firstPackWithSale = useMultiPack
+      ? normalizedPacks.find(
+          (p) => p.sale_price !== null && p.sale_price !== undefined,
+        )
+      : undefined;
+    const salePrice = useMultiPack
+      ? (firstPackWithSale?.sale_price ?? null)
+      : f.sale_price.trim()
+        ? Number(f.sale_price)
         : null;
+    const derivedPackSize = useMultiPack
+      ? normalizedPacks.map((p) => p.pack).join(" / ") || null
+      : f.pack_size.trim() || null;
+    const hasSale = useMultiPack
+      ? normalizedPacks.some(
+          (p) => p.sale_price !== null && p.sale_price !== undefined,
+        )
+      : salePrice !== null;
+    const saleEnd =
+      hasSale && f.sale_ends_at ? new Date(f.sale_ends_at).toISOString() : null;
     const descEn = f.description_en.trim() || null;
     const descMr = f.description_mr.trim() || null;
     const hasDescInput = descEn !== null || descMr !== null;
@@ -303,9 +468,9 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       name: f.name.trim(),
       brand: f.brand.trim(),
       category: f.category.trim(),
-      pack_size: f.pack_size.trim() || null,
+      pack_size: derivedPackSize,
       potency: f.potency.trim() || null,
-      regular_price: Number(f.regular_price),
+      regular_price: derivedRegularPrice,
       sale_price: salePrice,
       sale_ends_at: saleEnd,
       stock_status: f.stock_status,
@@ -320,6 +485,10 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       image_url: finalImageUrl,
     };
 
+    if (hasPackPricesCol || useMultiPack) {
+      payload.pack_prices = normalizedPacks;
+    }
+
     if (hasDescCols || hasDescInput) {
       payload.description_en = descEn;
       payload.description_mr = descMr;
@@ -328,7 +497,12 @@ export default function ProductEditor({ productId }: { productId?: number }) {
     if (isNew) {
       let { error: err } = await supabase.from("products").insert(payload);
       if (err && isMissingStockStatusError(err.message)) {
-        delete payload.stock_status;
+        if (!useMultiPack && isMissingPackPricesError(err.message)) {
+          delete payload.pack_prices;
+        }
+        if (err.message.includes("stock_status")) {
+          delete payload.stock_status;
+        }
         ({ error: err } = await supabase.from("products").insert(payload));
       }
       if (err && isMissingDescColumn(err.message) && !hasDescInput) {
@@ -361,7 +535,12 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       .update(payload)
       .eq("id", productId);
     if (err && isMissingStockStatusError(err.message)) {
-      delete payload.stock_status;
+      if (!useMultiPack && isMissingPackPricesError(err.message)) {
+        delete payload.pack_prices;
+      }
+      if (err.message.includes("stock_status")) {
+        delete payload.stock_status;
+      }
       ({ error: err } = await supabase
         .from("products")
         .update(payload)
@@ -505,12 +684,27 @@ export default function ProductEditor({ productId }: { productId?: number }) {
                   maxLength={20}
                 />
               </Field>
-              <Field label="Pack size" hint="For example 30 ml, 25 g">
+              <Field
+                label="Pack size"
+                hint={
+                  packRows.length > 0
+                    ? "Auto-synced from pack prices below"
+                    : "For example 30 ml, 25 g"
+                }
+              >
                 <input
                   className={field}
-                  value={f.pack_size}
+                  value={
+                    packRows.length > 0
+                      ? packRows
+                          .map((r) => r.pack.trim())
+                          .filter(Boolean)
+                          .join(" / ")
+                      : f.pack_size
+                  }
                   onChange={(e) => set("pack_size", e.target.value)}
-                  maxLength={30}
+                  disabled={packRows.length > 0}
+                  maxLength={80}
                 />
               </Field>
             </div>
@@ -545,40 +739,136 @@ export default function ProductEditor({ productId }: { productId?: number }) {
           </Card>
 
           <Card
-            title="Pricing and offer"
-            description="Leave the sale fields empty when there is no offer on this product"
+            title="Pricing, pack sizes and offer"
+            description="Set one price for a single pack, or add separate prices for each pack size (e.g. 60 ml, 115 ml, 500 ml)"
           >
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Regular price (₹)" required>
-                <input
-                  className={field}
-                  inputMode="decimal"
-                  value={f.regular_price}
-                  onChange={(e) =>
-                    set("regular_price", e.target.value.replace(/[^\d.]/g, ""))
-                  }
-                />
-              </Field>
-              <Field label="Sale price (₹)">
-                <input
-                  className={field}
-                  inputMode="decimal"
-                  value={f.sale_price}
-                  onChange={(e) =>
-                    set("sale_price", e.target.value.replace(/[^\d.]/g, ""))
-                  }
-                />
-              </Field>
-              <Field label="Sale ends">
-                <input
-                  className={field}
-                  type="datetime-local"
-                  value={f.sale_ends_at}
-                  onChange={(e) => set("sale_ends_at", e.target.value)}
-                  disabled={!f.sale_price.trim()}
-                />
-              </Field>
-            </div>
+            {packRows.length > 0 ? (
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  {packRows.map((row, index) => (
+                    <div
+                      key={index}
+                      className="grid gap-3 rounded-lg border border-stone-200 bg-stone-50/70 p-3 sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:items-end"
+                    >
+                      <Field label={index === 0 ? "Pack size *" : "Pack size"}>
+                        <input
+                          className={field}
+                          placeholder="e.g. 60 ml"
+                          value={row.pack}
+                          onChange={(e) =>
+                            updatePackRow(index, { pack: e.target.value })
+                          }
+                          maxLength={40}
+                        />
+                      </Field>
+                      <Field label="Regular price (₹)">
+                        <input
+                          className={field}
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={row.price}
+                          onChange={(e) =>
+                            updatePackRow(index, {
+                              price: e.target.value.replace(/[^\d.]/g, ""),
+                            })
+                          }
+                        />
+                      </Field>
+                      <Field label="Sale price (₹)">
+                        <input
+                          className={field}
+                          inputMode="decimal"
+                          placeholder="Optional"
+                          value={row.sale_price}
+                          onChange={(e) =>
+                            updatePackRow(index, {
+                              sale_price: e.target.value.replace(/[^\d.]/g, ""),
+                            })
+                          }
+                        />
+                      </Field>
+                      <button
+                        type="button"
+                        onClick={() => removePackRow(index)}
+                        className={btn.dangerOutline}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={addPackRow}
+                    className={btn.secondary}
+                  >
+                    + Add another pack size
+                  </button>
+                  <div className="w-full sm:w-64">
+                    <Field label="Sale ends (if any pack is on sale)">
+                      <input
+                        className={field}
+                        type="datetime-local"
+                        value={f.sale_ends_at}
+                        onChange={(e) => set("sale_ends_at", e.target.value)}
+                        disabled={!packRows.some((r) => r.sale_price.trim())}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label="Regular price (₹)" required>
+                    <input
+                      className={field}
+                      inputMode="decimal"
+                      value={f.regular_price}
+                      onChange={(e) =>
+                        set(
+                          "regular_price",
+                          e.target.value.replace(/[^\d.]/g, ""),
+                        )
+                      }
+                    />
+                  </Field>
+                  <Field label="Sale price (₹)">
+                    <input
+                      className={field}
+                      inputMode="decimal"
+                      value={f.sale_price}
+                      onChange={(e) =>
+                        set(
+                          "sale_price",
+                          e.target.value.replace(/[^\d.]/g, ""),
+                        )
+                      }
+                    />
+                  </Field>
+                  <Field label="Sale ends">
+                    <input
+                      className={field}
+                      type="datetime-local"
+                      value={f.sale_ends_at}
+                      onChange={(e) => set("sale_ends_at", e.target.value)}
+                      disabled={!f.sale_price.trim()}
+                    />
+                  </Field>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={addPackRow}
+                    className={btn.secondary}
+                  >
+                    + Add different prices for multiple pack sizes
+                  </button>
+                </div>
+              </div>
+            )}
           </Card>
 
           <Card

@@ -3,7 +3,7 @@ import AddToCartButton from "./AddToCartButton";
 import ProductThumb from "./ProductThumb";
 import T from "./T";
 import {
-  isSaleActive,
+  resolveProductPacks,
   resolveStockStatus,
   rupees,
   timeLeftLabel,
@@ -15,6 +15,7 @@ export type ProductCardData = {
   brand: string | null;
   category: string | null;
   pack_size: string | null;
+  pack_prices?: unknown;
   potency: string | null;
   regular_price: number;
   sale_price: number | null;
@@ -40,18 +41,14 @@ export default function ProductCard({
   );
   const outOfStock = stockStatus === "out_of_stock";
   const isLowStock = stockStatus === "low_stock";
-  const hasPrice = showPrices && Number(product.regular_price) > 0;
-  const onSale = hasPrice && isSaleActive(product.sale_price, product.sale_ends_at);
-  const price = onSale
-    ? Number(product.sale_price)
-    : Number(product.regular_price);
-  const percentOff = onSale
-    ? Math.round(
-        (1 - Number(product.sale_price) / Number(product.regular_price)) * 100,
-      )
-    : 0;
-  const endsLabel =
-    onSale ? timeLeftLabel(product.sale_ends_at) : null;
+  const { packs, hasDistinctPrices, minUnitPrice } = resolveProductPacks(product);
+  const defaultPack = packs[0];
+  const hasPrice = showPrices && defaultPack.hasPrice;
+  const onSale = showPrices && defaultPack.onSale;
+  const price = defaultPack.unitPrice;
+  const regularPrice = defaultPack.regularPrice;
+  const percentOff = defaultPack.percentOff;
+  const endsLabel = onSale ? timeLeftLabel(product.sale_ends_at) : null;
   const details = [product.potency, product.pack_size]
     .filter(Boolean)
     .join(" · ");
@@ -112,18 +109,25 @@ export default function ProductCard({
         {hasPrice ? (
           <div className="mb-2">
             <p className="flex flex-wrap items-baseline gap-x-1.5 leading-tight">
-              {onSale ? (
+              {hasDistinctPrices ? (
+                <span className="text-[15px] font-semibold text-stone-900">
+                  <T
+                    en={`From ${rupees(minUnitPrice)}`}
+                    mr={`${rupees(minUnitPrice)} पासून`}
+                  />
+                </span>
+              ) : onSale ? (
                 <>
                   <span className="text-[15px] font-bold text-emerald-700">
-                    {rupees(product.sale_price as number)}
+                    {rupees(price)}
                   </span>
                   <span className="text-xs font-medium text-rose-600 line-through">
-                    {rupees(product.regular_price)}
+                    {rupees(regularPrice)}
                   </span>
                 </>
               ) : (
                 <span className="text-[15px] font-semibold text-stone-900">
-                  {rupees(product.regular_price)}
+                  {rupees(regularPrice)}
                 </span>
               )}
             </p>
@@ -153,10 +157,10 @@ export default function ProductCard({
             id={product.id}
             name={product.name}
             brand={product.brand}
-            packSize={product.pack_size}
+            packSize={defaultPack.pack || product.pack_size}
             potency={product.potency}
             unitPrice={price}
-            regularPrice={Number(product.regular_price)}
+            regularPrice={regularPrice}
             category={product.category}
             imageUrl={product.image_url}
             className="h-9 w-full rounded-lg bg-brand-700 px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-800 data-[added=true]:bg-brand-100 data-[added=true]:bg-none data-[added=true]:text-brand-900"

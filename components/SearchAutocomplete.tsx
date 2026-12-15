@@ -26,6 +26,7 @@ type SearchSuggestion = {
   stock_status: string | null;
   image_url: string | null;
   matchKind: "exact" | "partial" | "fuzzy" | "similar";
+  hasPriceRange?: boolean;
   price: number | null;
 };
 
@@ -225,7 +226,14 @@ export default function SearchAutocomplete({
         <div className="shrink-0 text-right">
           {result?.showPrices && item.price !== null && item.price > 0 ? (
             <span className="text-sm font-semibold text-brand-800">
-              {rupees(item.price)}
+              {item.hasPriceRange ? (
+                <T
+                  en={`From ${rupees(item.price)}`}
+                  mr={`${rupees(item.price)} पासून`}
+                />
+              ) : (
+                rupees(item.price)
+              )}
             </span>
           ) : (
             <span className="text-xs font-medium text-brand-700">
