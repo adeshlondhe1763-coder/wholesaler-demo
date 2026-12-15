@@ -413,7 +413,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       try {
         const res = await uploadProductImage(
           supabase,
-          productId,
+          f.name.trim() || productId,
           pendingPhoto.compressed,
         );
         uploadedPath = res.path;

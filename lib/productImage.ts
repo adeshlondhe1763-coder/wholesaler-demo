@@ -152,14 +152,30 @@ export function extractStoragePath(imageUrl: string | null | undefined): string 
   }
 }
 
+export function toProductImageSlug(
+  name: string | number | null | undefined,
+): string {
+  const raw = String(name ?? "")
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase();
+  const slug = raw
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+  return slug || "medicine";
+}
+
 export async function uploadProductImage(
   client: SupabaseClient,
-  productId: number | string | null | undefined,
+  productNameOrId: string | number | null | undefined,
   compressed: CompressedImage,
 ): Promise<{ path: string; publicUrl: string }> {
-  const idPart = productId ? String(productId) : "new";
+  const nameSlug = toProductImageSlug(productNameOrId);
   const unique = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-  const path = `products/${idPart}-${unique}.${compressed.ext}`;
+  const path = `products/${nameSlug}-${unique}.${compressed.ext}`;
 
   const { error } = await client.storage
     .from(PRODUCT_IMAGE_BUCKET)

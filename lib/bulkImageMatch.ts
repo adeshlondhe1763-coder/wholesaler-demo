@@ -4,9 +4,7 @@ export type BulkProductTarget = {
   id: number;
   name: string;
   brand: string | null;
-  potency: string | null;
   pack_size: string | null;
-  marg_code: string | null;
   image_url: string | null;
 };
 
@@ -21,7 +19,7 @@ export type BulkMatchEntry<TFile extends ImageFileLike = File> = {
   file: TFile;
   stem: string;
   kind: BulkMatchKind;
-  matchType?: "marg_code" | "id";
+  matchType?: "name";
   product?: BulkProductTarget;
   ambiguousProducts?: BulkProductTarget[];
   overwrites: boolean;
@@ -46,21 +44,47 @@ export function fileStem(filename: string): string {
   return (dot > 0 ? trimmed.slice(0, dot) : trimmed).trim();
 }
 
+export function normalizeProductImageNameKey(value: string): string {
+  return value
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function normalizeProductImageNameCompact(value: string): string {
+  return value
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function addToIndex(
+  map: Map<string, BulkProductTarget[]>,
+  key: string,
+  product: BulkProductTarget,
+) {
+  if (!key) return;
+  const list = map.get(key) ?? [];
+  list.push(product);
+  map.set(key, list);
+}
+
 export function matchBulkImageFiles<TFile extends ImageFileLike>(
   files: TFile[],
   products: BulkProductTarget[],
 ): BulkMatchSummary<TFile> {
-  const byMarg = new Map<string, BulkProductTarget[]>();
-  const byId = new Map<number, BulkProductTarget>();
+  const byExact = new Map<string, BulkProductTarget[]>();
+  const bySpaced = new Map<string, BulkProductTarget[]>();
+  const byCompact = new Map<string, BulkProductTarget[]>();
 
   for (const p of products) {
-    byId.set(p.id, p);
-    const code = p.marg_code?.trim().toLowerCase();
-    if (code) {
-      const list = byMarg.get(code) ?? [];
-      list.push(p);
-      byMarg.set(code, list);
-    }
+    addToIndex(byExact, p.name.normalize("NFKC").trim().toLowerCase(), p);
+    addToIndex(bySpaced, normalizeProductImageNameKey(p.name), p);
+    addToIndex(byCompact, normalizeProductImageNameCompact(p.name), p);
   }
 
   const prelim: BulkMatchEntry<TFile>[] = [];
@@ -91,52 +115,51 @@ export function matchBulkImageFiles<TFile extends ImageFileLike>(
       continue;
     }
 
-    const margMatches = byMarg.get(stem.toLowerCase()) ?? [];
-    const idMatch = /^\d+$/.test(stem) ? (byId.get(Number(stem)) ?? null) : null;
+    const exactKey = stem.normalize("NFKC").trim().toLowerCase();
+    const spacedKey = normalizeProductImageNameKey(stem);
+    const compactKey = normalizeProductImageNameCompact(stem);
 
-    if (margMatches.length > 1) {
+    const exactMatches = byExact.get(exactKey) ?? [];
+    const spacedMatches = bySpaced.get(spacedKey) ?? [];
+    const compactMatches = byCompact.get(compactKey) ?? [];
+
+    const nameMatches =
+      exactMatches.length > 0
+        ? exactMatches
+        : spacedMatches.length > 0
+          ? spacedMatches
+          : compactMatches;
+
+    if (nameMatches.length > 1) {
       prelim.push({
         file,
         stem,
         kind: "ambiguous",
-        ambiguousProducts: margMatches,
+        ambiguousProducts: nameMatches,
         overwrites: false,
-        reason: "Multiple products share this Marg item code.",
+        reason: "Multiple products share this name.",
       });
       continue;
     }
 
-    if (margMatches.length === 1 && idMatch && margMatches[0].id !== idMatch.id) {
-      prelim.push({
-        file,
-        stem,
-        kind: "ambiguous",
-        ambiguousProducts: [margMatches[0], idMatch],
-        overwrites: false,
-        reason: `Matches Marg code of #${margMatches[0].id} and numeric ID of #${idMatch.id}.`,
-      });
-      continue;
-    }
-
-    const target = margMatches[0] ?? idMatch ?? null;
+    const target = nameMatches[0] ?? null;
     if (!target) {
       prelim.push({
         file,
         stem,
         kind: "unmatched",
         overwrites: false,
-        reason: "No product matches this filename by Marg code or ID.",
+        reason: "No product matches this filename by name.",
       });
       continue;
     }
 
-    const matchType = margMatches.length === 1 ? "marg_code" : "id";
     productHitCount.set(target.id, (productHitCount.get(target.id) ?? 0) + 1);
     prelim.push({
       file,
       stem,
       kind: "matched",
-      matchType,
+      matchType: "name",
       product: target,
       overwrites: Boolean(target.image_url?.trim()),
     });
@@ -152,7 +175,7 @@ export function matchBulkImageFiles<TFile extends ImageFileLike>(
         ...entry,
         kind: "duplicate",
         overwrites: false,
-        reason: `Multiple selected files map to product #${entry.product.id} (${entry.product.name}).`,
+        reason: `Multiple selected files match "${entry.product.name}".`,
       };
     }
     return entry;
@@ -192,7 +215,6 @@ export type BulkUploadReportRow = {
     | "skipped_invalid";
   matchType: string;
   productId: string;
-  margCode: string;
   productName: string;
   details: string;
   imageUrl: string;
@@ -204,7 +226,6 @@ export function buildBulkReportCsv(rows: BulkUploadReportRow[]): string {
     "result",
     "match_type",
     "product_id",
-    "marg_code",
     "product_name",
     "details",
     "image_url",
@@ -216,7 +237,6 @@ export function buildBulkReportCsv(rows: BulkUploadReportRow[]): string {
       r.result,
       r.matchType,
       r.productId,
-      r.margCode,
       r.productName,
       r.details,
       r.imageUrl,

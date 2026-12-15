@@ -73,7 +73,7 @@ export default function BulkImagesAdmin() {
     for (let from = 0; ; from += pageSize) {
       const { data, error: err } = await supabase
         .from("products")
-        .select("id, name, brand, potency, pack_size, marg_code, image_url")
+        .select("id, name, brand, pack_size, image_url")
         .is("deleted_at", null)
         .order("id", { ascending: true })
         .range(from, from + pageSize - 1);
@@ -153,7 +153,6 @@ export default function BulkImagesAdmin() {
           result: resultMap[entry.kind === "matched" ? "unmatched" : entry.kind],
           matchType: entry.matchType ?? "",
           productId: entry.product ? String(entry.product.id) : "",
-          margCode: entry.product?.marg_code ?? "",
           productName: entry.product?.name ?? "",
           details: entry.reason ?? "Skipped",
           imageUrl: "",
@@ -169,7 +168,7 @@ export default function BulkImagesAdmin() {
         const compressed = await compressProductImage(entry.file);
         const uploaded = await uploadProductImage(
           supabase,
-          product.id,
+          product.name,
           compressed,
         );
         uploadedPath = uploaded.path;
@@ -193,7 +192,6 @@ export default function BulkImagesAdmin() {
           result: "uploaded",
           matchType: entry.matchType ?? "",
           productId: String(product.id),
-          margCode: product.marg_code ?? "",
           productName: product.name,
           details: `${Math.max(1, Math.round(compressed.blob.size / 1024))} KB ${compressed.ext.toUpperCase()}${oldImageUrl ? " (replaced previous)" : ""}`,
           imageUrl: uploaded.publicUrl,
@@ -204,7 +202,6 @@ export default function BulkImagesAdmin() {
           result: "failed",
           matchType: entry.matchType ?? "",
           productId: String(product.id),
-          margCode: product.marg_code ?? "",
           productName: product.name,
           details:
             err instanceof Error ? err.message : "Upload failed.",
@@ -248,7 +245,7 @@ export default function BulkImagesAdmin() {
     <>
       <PageHeader
         title="Bulk images"
-        subtitle="Match image filenames by Marg code first, or numeric product ID (e.g. 12.jpg)"
+        subtitle="Match and add product photos automatically using their product names (e.g. Nixocid Syrup.jpg or nixocid-syrup.webp)"
       />
 
       <div className="mb-4 space-y-3">
@@ -363,7 +360,7 @@ export default function BulkImagesAdmin() {
           {ambiguousItems.length > 0 && (
             <Card
               title="Ambiguous filenames (skipped)"
-              description="These filenames match the Marg code of one product and the numeric ID of another, or match multiple products"
+              description="Multiple active products share this name, so no photo was changed"
               flush
             >
               <ul className="divide-y divide-stone-100 text-sm">
@@ -377,9 +374,15 @@ export default function BulkImagesAdmin() {
                       <p className="mt-1 text-xs text-stone-500">
                         Candidates:{" "}
                         {entry.ambiguousProducts
-                          .map(
-                            (p) =>
-                              `#${p.id} ${p.name}${p.marg_code ? ` (Marg: ${p.marg_code})` : ""}`,
+                          .map((p) =>
+                            [
+                              p.name,
+                              p.brand,
+                              p.pack_size,
+                              `#${p.id}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" · "),
                           )
                           .join(" vs ")}
                       </p>
@@ -412,7 +415,7 @@ export default function BulkImagesAdmin() {
           {unmatchedItems.length > 0 && (
             <Card
               title="Unmatched files (skipped)"
-              description="Rename these files to a product's Marg code or numeric ID and select again"
+              description="Rename these files to match the medicine name (spaces, underscores, or hyphens) and select again"
               flush
             >
               <ul className="divide-y divide-stone-100 text-sm">
@@ -492,16 +495,9 @@ export default function BulkImagesAdmin() {
                               {entry.product.name}
                             </p>
                             <p className="text-xs text-stone-500">
-                              {[
-                                `#${entry.product.id}`,
-                                entry.product.brand,
-                                entry.product.pack_size,
-                                entry.product.marg_code
-                                  ? `Marg: ${entry.product.marg_code}`
-                                  : null,
-                              ]
+                              {[entry.product.brand, entry.product.pack_size]
                                 .filter(Boolean)
-                                .join(" · ")}
+                                .join(" · ") || `#${entry.product.id}`}
                             </p>
                           </div>
                         ) : (
@@ -520,11 +516,7 @@ export default function BulkImagesAdmin() {
                               : entry.kind}
                           </Badge>
                           {entry.matchType && entry.kind === "matched" && (
-                            <Badge tone="blue">
-                              {entry.matchType === "marg_code"
-                                ? "Marg code"
-                                : "Product ID"}
-                            </Badge>
+                            <Badge tone="blue">Name match</Badge>
                           )}
                         </div>
                       </td>
@@ -573,7 +565,7 @@ export default function BulkImagesAdmin() {
                         {r.filename}
                       </td>
                       <td className="px-4 py-3 text-stone-700">
-                        {r.productId ? `#${r.productId} ${r.productName}` : "—"}
+                        {r.productName || "—"}
                       </td>
                       <td className="px-4 py-3">
                         <Badge tone={resultTone[r.result]}>{r.result}</Badge>
