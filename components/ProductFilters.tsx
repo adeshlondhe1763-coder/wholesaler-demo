@@ -1,5 +1,6 @@
 "use client";
 
+import SearchAutocomplete from "./SearchAutocomplete";
 import T from "./T";
 import { pick, useLang } from "./useLang";
 
@@ -28,16 +29,16 @@ export default function ProductFilters({
     >
       {category && <input type="hidden" name="category" value={category} />}
       {view && <input type="hidden" name="view" value={view} />}
-      <input
-        className={field}
-        type="text"
-        name="q"
+      <SearchAutocomplete
+        variant="filter"
+        defaultValue={q}
+        brand={brand}
+        category={category}
         placeholder={pick(
           lang,
           "Search by medicine, brand or category",
           "औषध, कंपनी किंवा प्रकारानुसार शोधा",
         )}
-        defaultValue={q}
       />
       <select className={field} name="brand" defaultValue={brand}>
         <option value="">{pick(lang, "All brands", "सर्व कंपन्या")}</option>

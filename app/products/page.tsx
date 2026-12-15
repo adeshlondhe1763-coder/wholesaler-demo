@@ -12,6 +12,10 @@ import {
   PRODUCT_CARD_COLS_LEGACY,
   isMissingStockStatusError,
 } from "../../lib/productColumns";
+import {
+  buildCandidateOrClauses,
+  rankSearchMatches,
+} from "../../lib/productSearch";
 import ProductCard, {
   type ProductCardData,
 } from "../../components/ProductCard";
@@ -148,9 +152,9 @@ export default async function ProductsPage({
   const nowIso = new Date().toISOString();
   const hasFilters = Boolean(q || brand || category || view);
 
-  const safeQ = q.replace(/[,()%*\\"]/g, " ").trim();
+  const searchClauses = buildCandidateOrClauses(q);
 
-  const buildProductsQuery = (cols: string) => {
+  const buildProductsQuery = (cols: string, usePaginationRange = true) => {
     let query = supabase
       .from("products")
       .select(cols, { count: "exact" })
@@ -164,14 +168,17 @@ export default async function ProductsPage({
         .not("sale_price", "is", null)
         .gt("sale_ends_at", nowIso);
     }
-    if (safeQ) {
-      query = query.or(
-        `name.ilike.%${safeQ}%,brand.ilike.%${safeQ}%,category.ilike.%${safeQ}%`,
-      );
+    if (searchClauses.length > 0) {
+      query = query.or(searchClauses.join(","));
     }
     if (brand) query = query.eq("brand", brand);
     if (category) query = query.eq("category", category);
-    return query.range(start, start + pageSize - 1);
+    if (q.trim()) {
+      return query.limit(240);
+    }
+    return usePaginationRange
+      ? query.range(start, start + pageSize - 1)
+      : query;
   };
 
   const emptyPoster = Promise.resolve({ data: null, error: null });
@@ -215,18 +222,87 @@ export default async function ProductsPage({
     count,
   } = initialProductsRes;
 
+  let activeCardCols = PRODUCT_CARD_COLS;
   if (isMissingStockStatusError(productsError?.message)) {
+    activeCardCols = PRODUCT_CARD_COLS_LEGACY;
     ({
       data: rawProducts,
       error: productsError,
       count,
-    } = await buildProductsQuery(PRODUCT_CARD_COLS_LEGACY));
+    } = await buildProductsQuery(activeCardCols));
   }
 
   if (productsError)
     throw new Error(`Unable to load products: ${productsError.message}`);
 
-  const products = (rawProducts ?? []) as unknown as ProductCardData[];
+  let products = (rawProducts ?? []) as unknown as ProductCardData[];
+  let total = count ?? 0;
+  let similarProducts: ProductCardData[] = [];
+
+  if (q.trim()) {
+    let candidates = products;
+    if (candidates.length === 0 && searchClauses.length > 0) {
+      let broadQuery = supabase
+        .from("products")
+        .select(activeCardCols)
+        .is("deleted_at", null)
+        .order("name")
+        .limit(200);
+      if (brand) broadQuery = broadQuery.eq("brand", brand);
+      if (category) broadQuery = broadQuery.eq("category", category);
+      if (view === "sale") {
+        broadQuery = broadQuery
+          .not("sale_price", "is", null)
+          .gt("sale_ends_at", nowIso);
+      }
+      const broadRes = await broadQuery;
+      if (!broadRes.error && broadRes.data) {
+        candidates = broadRes.data as unknown as ProductCardData[];
+      }
+    }
+
+    const ranked = rankSearchMatches(candidates, q);
+    total = ranked.length;
+    products = ranked
+      .slice(start, start + pageSize)
+      .map((entry) => entry.product);
+
+    if (ranked.length < 6) {
+      const shownIds = new Set<string | number>(
+        ranked.map((r) => r.product.id),
+      );
+      const top = ranked[0]?.product;
+      let simQuery = supabase
+        .from("products")
+        .select(activeCardCols)
+        .is("deleted_at", null)
+        .order("in_stock", { ascending: false })
+        .order("name")
+        .limit(10);
+
+      if (top) {
+        const simClauses: string[] = [];
+        if (top.category) {
+          simClauses.push(
+            `category.eq.${top.category.replace(/[,()]/g, "")}`,
+          );
+        }
+        if (top.brand) {
+          simClauses.push(`brand.eq.${top.brand.replace(/[,()]/g, "")}`);
+        }
+        if (simClauses.length > 0) {
+          simQuery = simQuery.or(simClauses.join(","));
+        }
+      }
+
+      const simRes = await simQuery;
+      if (!simRes.error && simRes.data) {
+        similarProducts = (simRes.data as unknown as ProductCardData[])
+          .filter((item) => !shownIds.has(item.id))
+          .slice(0, 6);
+      }
+    }
+  }
 
   // The poster is a nice extra: if its data fails to load, the page still works
   const newest = newestError ? [] : ((newestRows ?? []) as PosterItem[]);
@@ -239,7 +315,6 @@ export default async function ProductsPage({
   const saleTop = [...saleAll].sort((a, b) => pct(b) - pct(a)).slice(0, 3);
   const maxOff = saleTop.length ? pct(saleTop[0]) : 0;
 
-  const total = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const filters: Filters = { q, brand, category, view };
   const wa =
@@ -389,6 +464,24 @@ export default async function ProductsPage({
             </li>
           ))}
         </ul>
+      )}
+
+      {similarProducts.length > 0 && (
+        <section aria-label="Similar medicines" className="mt-2">
+          <h2 className="mb-3 font-display text-xl font-semibold text-stone-900 sm:text-2xl">
+            <T en="Similar medicines" mr="संबंधित औषधे" />
+          </h2>
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+            {similarProducts.map((product) => (
+              <li key={product.id}>
+                <ProductCard
+                  product={product}
+                  showPrices={settings.show_prices}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {totalPages > 1 && (

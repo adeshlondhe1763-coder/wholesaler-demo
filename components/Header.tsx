@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CartIconLink } from "./CartProvider";
 import LangSwitch from "./LangSwitch";
+import SearchAutocomplete from "./SearchAutocomplete";
 import T from "./T";
 import { pick, useLang } from "./useLang";
 import { formatShopPhone, shop } from "../lib/shop";
@@ -22,6 +23,10 @@ export default function Header({
   whatsappNumber?: string | null;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentQ = pathname.startsWith("/products")
+    ? (searchParams.get("q") ?? "")
+    : "";
   const lang = useLang();
   const phone = formatShopPhone(whatsappNumber);
   const searchText = pick(
@@ -74,34 +79,14 @@ export default function Header({
             action="/products"
             method="get"
             role="search"
-            className="order-last flex w-full overflow-hidden rounded-md bg-white lg:order-none"
+            className="order-last flex w-full lg:order-none"
           >
-            <input
-              type="search"
-              name="q"
-              aria-label={searchText}
+            <SearchAutocomplete
+              variant="header"
+              defaultValue={currentQ}
+              ariaLabel={searchText}
               placeholder={searchText}
-              className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-sm text-stone-900 outline-none placeholder:text-stone-500"
             />
-            <button
-              type="submit"
-              aria-label={pick(lang, "Search", "शोधा")}
-              className="px-4 text-stone-600 hover:text-brand-700"
-            >
-              <svg
-                aria-hidden="true"
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.8"
-                viewBox="0 0 24 24"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" />
-              </svg>
-            </button>
           </form>
 
           <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0 lg:justify-self-end">
