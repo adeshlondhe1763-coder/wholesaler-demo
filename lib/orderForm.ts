@@ -275,7 +275,6 @@ export function buildOrderInsertPayload(params: {
       id: it.id,
       name: it.name,
       brand: it.brand,
-      potency: it.potency,
       pack_size: it.packSize,
       qty: it.qty,
       unit_price: it.unitPrice,
@@ -374,7 +373,7 @@ export function buildOrderWhatsAppMessage(params: {
   ];
 
   const itemBlocks = items.flatMap((it, i) => {
-    const title = [it.name, it.potency].filter(Boolean).join(" ");
+    const title = it.name;
     const meta = [it.brand, it.packSize].filter(Boolean).join(" · ");
     const lineTotal = Math.round(it.unitPrice * it.qty * 100) / 100;
     const qtyLine =

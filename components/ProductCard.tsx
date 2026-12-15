@@ -43,20 +43,13 @@ export default function ProductCard({
   const isLowStock = stockStatus === "low_stock";
   const { packs, hasDistinctPrices, minUnitPrice } = resolveProductPacks(product);
   const defaultPack = packs[0];
-  const defaultPotency =
-    product.potency
-      ?.split(/\s*\/\s*/)
-      .map((s) => s.trim())
-      .find(Boolean) ?? product.potency;
   const hasPrice = showPrices && defaultPack.hasPrice;
   const onSale = showPrices && defaultPack.onSale;
   const price = defaultPack.unitPrice;
   const regularPrice = defaultPack.regularPrice;
   const percentOff = defaultPack.percentOff;
   const endsLabel = onSale ? timeLeftLabel(product.sale_ends_at) : null;
-  const details = [product.potency, product.pack_size]
-    .filter(Boolean)
-    .join(" · ");
+  const details = product.pack_size ?? "";
 
   const detailHref = `/products/${product.id}`;
 
@@ -73,7 +66,7 @@ export default function ProductCard({
             imageUrl={product.image_url}
             name={product.name}
             brand={product.brand}
-            potency={product.potency}
+            potency={null}
             compact
           />
           {onSale && (
@@ -163,7 +156,7 @@ export default function ProductCard({
             name={product.name}
             brand={product.brand}
             packSize={defaultPack.pack || product.pack_size}
-            potency={defaultPotency}
+            potency={null}
             unitPrice={price}
             regularPrice={regularPrice}
             category={product.category}

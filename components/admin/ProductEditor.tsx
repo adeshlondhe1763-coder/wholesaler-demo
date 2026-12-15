@@ -469,7 +469,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       brand: f.brand.trim(),
       category: f.category.trim(),
       pack_size: derivedPackSize,
-      potency: f.potency.trim() || null,
+      potency: null,
       regular_price: derivedRegularPrice,
       sale_price: salePrice,
       sale_ends_at: saleEnd,
@@ -675,14 +675,6 @@ export default function ProductEditor({ productId }: { productId?: number }) {
                     <option key={c} value={c} />
                   ))}
                 </datalist>
-              </Field>
-              <Field label="Potency" hint="For example 30C, 200C, Q, 6X">
-                <input
-                  className={field}
-                  value={f.potency}
-                  onChange={(e) => set("potency", e.target.value)}
-                  maxLength={20}
-                />
               </Field>
               <Field
                 label="Pack size"

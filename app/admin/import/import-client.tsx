@@ -685,7 +685,7 @@ export default function ImportProductsAdmin() {
               for new products
             </li>
             <li>
-              <strong>brand, category, potency, pack_size</strong>: optional
+              <strong>brand, category, pack_size, pack_prices</strong>: optional
             </li>
             <li>
               <strong>stock_status</strong>:{" "}
@@ -970,7 +970,7 @@ export default function ImportProductsAdmin() {
                       <th className="px-4 py-2.5 font-semibold">Medicine</th>
                       <th className="px-4 py-2.5 font-semibold">Brand</th>
                       <th className="px-4 py-2.5 font-semibold">Category</th>
-                      <th className="px-4 py-2.5 font-semibold">Potency / Pack</th>
+                      <th className="px-4 py-2.5 font-semibold">Pack size</th>
                       <th className="px-4 py-2.5 font-semibold">MRP</th>
                       <th className="px-4 py-2.5 font-semibold">Stock</th>
                     </tr>
@@ -997,9 +997,7 @@ export default function ImportProductsAdmin() {
                           {row.category ?? "—"}
                         </td>
                         <td className="px-4 py-2.5 text-stone-600">
-                          {[row.potency, row.pack_size]
-                            .filter(Boolean)
-                            .join(" · ") || "—"}
+                          {row.pack_size || "—"}
                         </td>
                         <td className="px-4 py-2.5 font-medium text-stone-900">
                           {row.pack_prices.length > 1 ? (

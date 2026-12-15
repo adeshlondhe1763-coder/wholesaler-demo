@@ -58,11 +58,10 @@ export async function generateMetadata({
     };
   }
 
-  const spec = [product.potency, product.pack_size].filter(Boolean).join(" · ");
+  const spec = product.pack_size;
   const title = spec ? `${product.name} (${spec})` : product.name;
   const details = [
     product.name,
-    product.potency,
     product.pack_size,
     product.brand ? `by ${product.brand}` : null,
     product.category ? `in ${product.category}` : null,

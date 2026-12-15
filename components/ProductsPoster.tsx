@@ -76,7 +76,7 @@ function ItemSpotlight({
           look={look}
           name={item.name}
           brand={item.brand ?? ""}
-          potency={item.potency ?? ""}
+          potency=""
           backdrop={false}
           className="h-full w-auto max-w-full"
         />
@@ -90,7 +90,7 @@ function ItemSpotlight({
         </p>
         <div className="mt-0.5 flex min-h-4 items-center gap-1.5">
           <span className="truncate text-[10px] text-white/75">
-            {item.potency || item.category || "\u00A0"}
+            {item.category || "\u00A0"}
           </span>
           {off > 0 && (
             <span className="shrink-0 rounded bg-gold-400/20 px-1.5 py-0.5 text-[9px] font-semibold text-gold-400">

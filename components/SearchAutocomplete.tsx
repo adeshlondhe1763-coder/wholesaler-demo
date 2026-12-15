@@ -168,7 +168,7 @@ export default function SearchAutocomplete({
   const renderItem = (item: SearchSuggestion, index: number) => {
     const isActive = index === activeIndex;
     const stock = resolveStockStatus(item.in_stock, item.stock_status);
-    const metaParts = [item.brand, item.potency, item.pack_size].filter(Boolean);
+    const metaParts = [item.brand, item.pack_size].filter(Boolean);
 
     return (
       <Link
@@ -187,7 +187,7 @@ export default function SearchAutocomplete({
           name={item.name}
           brand={item.brand}
           category={item.category}
-          potency={item.potency}
+          potency={null}
           imageUrl={item.image_url}
           size={44}
           backdrop={false}

@@ -110,14 +110,14 @@ export type ImportReportRow = {
 };
 
 export const STOREFRONT_CATEGORIES = [
+  "Tablets",
+  "Drops",
+  "Tonics & Syrups",
+  "Ointments & Oils",
+  "Personal Care",
+  "Biochemic Tablets",
   "Dilutions",
   "Mother Tinctures",
-  "Biochemic Tablets",
-  "Tablets",
-  "Ointments & Oils",
-  "Tonics & Syrups",
-  "Drops",
-  "Personal Care",
 ] as const;
 
 export const CATALOG_FIELD_DEFS: {
@@ -173,15 +173,8 @@ export const CATALOG_FIELD_DEFS: {
     key: "category",
     label: "Category",
     required: "optional",
-    hint: "Example: Dilutions, Tablets, Tonics & Syrups",
+    hint: "Example: Tablets, Drops, Tonics & Syrups, Personal Care",
     aliases: ["category", "group", "item group", "item_group", "type", "section"],
-  },
-  {
-    key: "potency",
-    label: "Potency",
-    required: "optional",
-    hint: "Example: 30C, 200C, 1M, Q, 6X (blank if none)",
-    aliases: ["potency", "power", "dilution", "strength"],
   },
   {
     key: "pack_size",
@@ -926,7 +919,6 @@ export function buildSampleWorkbookSheets() {
     { ...headerStyle, value: "name" },
     { ...headerStyle, value: "brand" },
     { ...headerStyle, value: "category" },
-    { ...headerStyle, value: "potency" },
     { ...headerStyle, value: "pack_size" },
     { ...headerStyle, value: "regular_price" },
     { ...headerStyle, value: "pack_prices" },
@@ -934,9 +926,9 @@ export function buildSampleWorkbookSheets() {
   ];
 
   const sampleRows = [
-    ["SBL-ARN-200-30", "Arnica Montana", "SBL", "Dilutions", "200C", "30 ml", 110, "", "in_stock"],
-    ["SBL-NIX-TAB-25", "Nixocid Tablets", "SBL", "Tablets", "", "25 gm / 450 gm", 160, "25 gm: 160 | 450 gm: 980", "low_stock"],
-    ["SBL-STOB-MULTI", "Stobal + Cough Syrup", "SBL", "Tonics & Syrups", "", "60 ml / 115 ml / 180 ml", 95, "60 ml: 95 | 115 ml: 145 | 180 ml: 210", "in_stock"],
+    ["SBL-SPEC-TONSILAT", "Tonsilat Tablets", "SBL", "Tablets", "25 g", 150, "", "in_stock"],
+    ["SBL-SPEC-NIXOCID-TAB", "Nixocid Tablets", "SBL", "Tablets", "25 gm / 450 gm", 160, "25 gm: 160 | 450 gm: 980", "low_stock"],
+    ["SBL-SPEC-STOBAL-PLUS", "Stobal + Cough Syrup", "SBL", "Tonics & Syrups", "60 ml / 115 ml / 180 ml", 95, "60 ml: 95 | 115 ml: 145 | 180 ml: 210", "in_stock"],
   ].map((r) =>
     r.map((cell) =>
       typeof cell === "number"
@@ -956,13 +948,13 @@ export function buildSampleWorkbookSheets() {
     [
       "marg_code",
       "Always required",
-      "SBL-ARN-200-30",
+      "SBL-SPEC-TONSILAT",
       "Unique code from Marg ERP. Matching an existing marg_code updates that product; a new code creates a new product.",
     ],
     [
       "name",
       "Required for new products",
-      "Arnica Montana",
+      "Tonsilat Tablets",
       "Medicine name shown on storefront cards and product page.",
     ],
     [
@@ -974,20 +966,14 @@ export function buildSampleWorkbookSheets() {
     [
       "category",
       "Optional",
-      "Dilutions",
+      "Tablets",
       `Recommended values: ${STOREFRONT_CATEGORIES.join(", ")}`,
-    ],
-    [
-      "potency",
-      "Optional",
-      "200C",
-      "Example: 30C, 200C, 1M, Q, 6X. Leave blank for syrups/ointments without potency.",
     ],
     [
       "pack_size",
       "Optional",
-      "30 ml",
-      "Pack size shown under the title (e.g. 30 ml, 100 ml, 25 g, Pack of 450 g).",
+      "25 g",
+      "Pack size shown under the title (e.g. 30 ml, 100 ml, 25 g, 60 ml / 115 ml).",
     ],
     [
       "regular_price",
@@ -1024,7 +1010,6 @@ export function buildSampleWorkbookSheets() {
         { width: 24 },
         { width: 14 },
         { width: 20 },
-        { width: 12 },
         { width: 24 },
         { width: 15 },
         { width: 38 },

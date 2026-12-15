@@ -134,7 +134,7 @@ function ApothecaryBottleStage({
             look={looks["Mother Tinctures"]}
             name="Calendula"
             brand={b[1] ?? b[0]}
-            potency="Q"
+            potency="100 ml"
             backdrop={false}
             className="h-auto w-full"
           />
@@ -144,7 +144,7 @@ function ApothecaryBottleStage({
             look={looks.Dilutions}
             name="Arnica Montana"
             brand={b[0]}
-            potency="30C"
+            potency="30 ml"
             backdrop={false}
             className="h-auto w-full"
           />
@@ -154,7 +154,7 @@ function ApothecaryBottleStage({
             look={looks["Biochemic Tablets"]}
             name="Silicea"
             brand={b[2] ?? b[0]}
-            potency="6X"
+            potency="25 g"
             backdrop={false}
             className="h-auto w-full"
           />
@@ -202,7 +202,7 @@ function BrandShowcaseCard({ brands }: { brands: string[] }) {
             look={looks.Dilutions}
             name="Arnica Montana"
             brand={featured[0] ?? b[0]}
-            potency="200C"
+            potency="30 ml"
             backdrop={false}
             className="h-24 w-auto drop-shadow-[0_10px_14px_rgba(0,0,0,0.45)]"
           />

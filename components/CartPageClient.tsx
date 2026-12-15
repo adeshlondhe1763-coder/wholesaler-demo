@@ -201,7 +201,6 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
       const updates: {
         id: CartItem["id"];
         packSize: string | null;
-        potency: string | null;
         unitPrice: number;
         regularPrice: number;
         stockQty: number | null;
@@ -230,7 +229,6 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           updates.push({
             id: item.id,
             packSize: item.packSize,
-            potency: item.potency,
             unitPrice,
             regularPrice,
             stockQty: null,
@@ -496,16 +494,14 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
             <ul className="divide-y divide-stone-100">
               {items.map((it) => {
                 const gone = unavailable.has(String(it.id));
-                const details = [it.potency, it.packSize]
-                  .filter(Boolean)
-                  .join(" · ");
+                const details = it.packSize ?? "";
                 const off =
                   it.regularPrice > it.unitPrice
                     ? Math.round((1 - it.unitPrice / it.regularPrice) * 100)
                     : 0;
                 return (
                   <li
-                    key={cartLineKey(it.id, it.packSize, it.potency)}
+                    key={cartLineKey(it.id, it.packSize)}
                     className={`p-4 ${gone ? "bg-stone-50" : ""}`}
                   >
                     <div className="flex gap-4">
@@ -580,9 +576,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                       ) : (
                         <QtyControl
                           qty={it.qty}
-                          onChange={(n) =>
-                            setQty(it.id, n, it.packSize, it.potency)
-                          }
+                          onChange={(n) => setQty(it.id, n, it.packSize)}
                         />
                       )}
                       <div className="flex items-center gap-5">
@@ -598,7 +592,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                           type="button"
                           onClick={() => {
                             setSentOrderWaUrl(null);
-                            removeItem(it.id, it.packSize, it.potency);
+                            removeItem(it.id, it.packSize);
                           }}
                           className="text-sm font-medium text-rose-700 hover:underline"
                         >

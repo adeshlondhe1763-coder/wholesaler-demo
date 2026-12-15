@@ -493,7 +493,6 @@ export default function BulkImagesAdmin() {
                               {[
                                 `#${entry.product.id}`,
                                 entry.product.brand,
-                                entry.product.potency,
                                 entry.product.pack_size,
                                 entry.product.marg_code
                                   ? `Marg: ${entry.product.marg_code}`

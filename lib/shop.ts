@@ -1,14 +1,14 @@
 export const shop = {
   shortName: "Suman Homeo", // shown in the header on phones, confirm with him
   categories: [
+    "Tablets",
+    "Drops",
+    "Tonics & Syrups",
+    "Ointments & Oils",
+    "Personal Care",
+    "Biochemic Tablets",
     "Dilutions",
     "Mother Tinctures",
-    "Biochemic Tablets",
-    "Tablets",
-    "Ointments & Oils",
-    "Tonics & Syrups",
-    "Drops",
-    "Personal Care",
   ],
   name: "Suman Homeo Pharmacy",
   tagline: "Homeopathic medicines for doctors, medical retailers and families.",

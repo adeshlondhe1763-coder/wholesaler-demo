@@ -40,18 +40,18 @@ type Filters = { q: string; brand: string; category: string; view: string };
 const categoryInfo: Record<string, { dot: string; en: string; mr: string }> = {
   Dilutions: {
     dot: "bg-blue-500",
-    en: "Liquid medicines prepared by serial dilution and sold by potency, such as 30C and 200C.",
-    mr: "क्रमाने पातळ करून तयार केलेली द्रव औषधे, 30C आणि 200C अशा पोटेन्सीनुसार मिळतात.",
+    en: "Liquid homeopathic preparations available in standard bottle pack sizes.",
+    mr: "प्रमाणित बाटलीच्या पॅक आकारात उपलब्ध द्रव होमिओपॅथिक औषधे.",
   },
   "Mother Tinctures": {
     dot: "bg-amber-500",
-    en: "Plant extracts in alcohol, marked Q. They are the starting point for many dilutions.",
-    mr: "अल्कोहोलमध्ये बनवलेले वनस्पतींचे अर्क, Q अशी खूण असते. अनेक डायल्युशन यांपासूनच तयार होतात.",
+    en: "Concentrated plant extracts in alcohol available in standard pack sizes.",
+    mr: "प्रमाणित पॅक आकारात उपलब्ध वनस्पतींचे अर्क.",
   },
   "Biochemic Tablets": {
     dot: "bg-sky-500",
-    en: "Tissue-salt tablets, usually sold in 6X and 12X potencies.",
-    mr: "टिश्यू-सॉल्ट गोळ्या, साधारणपणे 6X आणि 12X पोटेन्सीमध्ये मिळतात.",
+    en: "Tissue-salt tablets prepared in gentle mineral combinations.",
+    mr: "खनिज मिश्रणातून तयार केलेल्या टिश्यू-सॉल्ट गोळ्या.",
   },
   Tablets: {
     dot: "bg-sky-600",
@@ -75,8 +75,8 @@ const categoryInfo: Record<string, { dot: string; en: string; mr: string }> = {
   },
   "Personal Care": {
     dot: "bg-teal-500",
-    en: "Everyday personal, oral, hair, skin, and baby care products.",
-    mr: "दैनंदिन वैयक्तिक निगा, केस, त्वचा, दंत व बाळांची काळजी उत्पादने.",
+    en: "Everyday personal, oral, hair, and skin care products.",
+    mr: "दैनंदिन वैयक्तिक निगा, केस, त्वचा व दंत काळजी उत्पादने.",
   },
 };
 

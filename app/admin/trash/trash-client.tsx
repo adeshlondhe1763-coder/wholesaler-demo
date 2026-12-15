@@ -119,7 +119,7 @@ export default function TrashAdmin() {
                     {r.name}
                   </p>
                   <p className="text-xs text-stone-500">
-                    {[r.brand, r.potency, r.pack_size]
+                    {[r.brand, r.pack_size]
                       .filter(Boolean)
                       .join(" · ")}{" "}
                     · removed{" "}

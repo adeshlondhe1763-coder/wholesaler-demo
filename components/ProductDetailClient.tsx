@@ -13,7 +13,6 @@ import { parseProductDetails } from "../lib/productDetails";
 import AddToCartButton from "./AddToCartButton";
 import CategoryLabel from "./CategoryLabel";
 import { CartIcon, ChatIcon } from "./Icons";
-import PotencyGuide from "./PotencyGuide";
 import ProductThumb from "./ProductThumb";
 import T from "./T";
 import { pick, useLang } from "./useLang";
@@ -144,8 +143,7 @@ type Props = {
 };
 
 function variantLabel(v: ProductDetailItem) {
-  const parts = [v.potency, v.pack_size].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : `#${v.id}`;
+  return v.pack_size?.trim() || `#${v.id}`;
 }
 
 export default function ProductDetailClient({
@@ -171,24 +169,11 @@ export default function ProductDetailClient({
     const named = resolvedProductPacks.packs.filter((p) => p.pack !== "");
     return named.length > 1 ? named : [];
   }, [variants.length, resolvedProductPacks]);
-  const potencyOptions = useMemo(() => {
-    if (variants.length > 1 || !product.potency) return [];
-    const parts = product.potency
-      .split(/\s*\/\s*/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return parts.length > 1 ? parts : [];
-  }, [variants.length, product.potency]);
   const [selectedPack, setSelectedPack] = useState<string>(
     () => packOptions[0]?.pack ?? product.pack_size ?? "",
   );
-  const [selectedPotency, setSelectedPotency] = useState<string>(
-    () => potencyOptions[0] ?? product.potency ?? "",
-  );
   const activePack =
     packOptions.length > 0 ? selectedPack : (product.pack_size ?? null);
-  const activePotency =
-    potencyOptions.length > 0 ? selectedPotency : (product.potency ?? null);
   const activePricing = useMemo(
     () => resolvePackPricing(product, activePack, nowMs),
     [product, activePack, nowMs],
@@ -219,8 +204,8 @@ export default function ProductDetailClient({
   const waText = encodeURIComponent(
     pick(
       lang,
-      `Hello, I would like to ask about ${product.name}${activePotency ? ` (${activePotency})` : ""}${activePack ? `, ${activePack}` : ""}.`,
-      `नमस्कार, मला ${product.name}${activePotency ? ` (${activePotency})` : ""}${activePack ? `, ${activePack}` : ""} या औषधाबद्दल विचारायचे आहे.`,
+      `Hello, I would like to ask about ${product.name}${activePack ? `, ${activePack}` : ""}.`,
+      `नमस्कार, मला ${product.name}${activePack ? `, ${activePack}` : ""} या औषधाबद्दल विचारायचे आहे.`,
     ),
   );
 
@@ -269,7 +254,7 @@ export default function ProductDetailClient({
             imageUrl={product.image_url}
             name={product.name}
             brand={product.brand}
-            potency={product.potency}
+            potency={null}
             size={800}
             className="aspect-square w-full overflow-hidden"
             imgPadding="p-6"
@@ -334,11 +319,6 @@ export default function ProductDetailClient({
               </span>
             )}
 
-            {variants.length <= 1 && activePotency && (
-              <span className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700">
-                <T en="Potency:" mr="पोटेन्सी:" /> {activePotency}
-              </span>
-            )}
             {variants.length <= 1 && activePack && (
               <span className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700">
                 <T en="Pack:" mr="पॅक:" /> {activePack}
@@ -391,7 +371,7 @@ export default function ProductDetailClient({
           {variants.length > 1 ? (
             <div className="mt-5">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
-                <T en="Potency / Pack size" mr="पोटेन्सी / पॅक आकार" />
+                <T en="Select pack size" mr="पॅक आकार निवडा" />
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {variants.map((v) => {
@@ -421,72 +401,42 @@ export default function ProductDetailClient({
               </div>
             </div>
           ) : (
-            <>
-              {potencyOptions.length > 1 && (
-                <div className="mt-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
-                    <T en="Select potency" mr="पोटेन्सी निवडा" />
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {potencyOptions.map((pot) => {
-                      const active = pot === activePotency;
-                      return (
-                        <button
-                          key={pot}
-                          type="button"
-                          onClick={() => setSelectedPotency(pot)}
-                          aria-pressed={active}
-                          className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
-                            active
-                              ? "border-brand-700 bg-brand-700 text-white shadow-sm"
-                              : "border-stone-300 bg-white text-stone-800 hover:border-brand-600 hover:text-brand-700"
-                          }`}
-                        >
-                          {pot}
-                        </button>
-                      );
-                    })}
-                  </div>
+            packOptions.length > 1 && (
+              <div className="mt-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
+                  <T en="Select pack size" mr="पॅक आकार निवडा" />
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {packOptions.map((option) => {
+                    const active = option.pack === activePack;
+                    return (
+                      <button
+                        key={option.pack}
+                        type="button"
+                        onClick={() => setSelectedPack(option.pack)}
+                        aria-pressed={active}
+                        className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
+                          active
+                            ? "border-brand-700 bg-brand-700 text-white shadow-sm"
+                            : "border-stone-300 bg-white text-stone-800 hover:border-brand-600 hover:text-brand-700"
+                        }`}
+                      >
+                        <span>{option.pack}</span>
+                        {showPrices && option.hasPrice && (
+                          <span
+                            className={`ml-1.5 text-xs ${
+                              active ? "text-emerald-100" : "text-stone-500"
+                            }`}
+                          >
+                            · {rupees(option.unitPrice)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-
-              {packOptions.length > 1 && (
-                <div className="mt-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500">
-                    <T en="Select pack size" mr="पॅक आकार निवडा" />
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {packOptions.map((option) => {
-                      const active = option.pack === activePack;
-                      return (
-                        <button
-                          key={option.pack}
-                          type="button"
-                          onClick={() => setSelectedPack(option.pack)}
-                          aria-pressed={active}
-                          className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
-                            active
-                              ? "border-brand-700 bg-brand-700 text-white shadow-sm"
-                              : "border-stone-300 bg-white text-stone-800 hover:border-brand-600 hover:text-brand-700"
-                          }`}
-                        >
-                          <span>{option.pack}</span>
-                          {showPrices && option.hasPrice && (
-                            <span
-                              className={`ml-1.5 text-xs ${
-                                active ? "text-emerald-100" : "text-stone-500"
-                              }`}
-                            >
-                              · {rupees(option.unitPrice)}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </>
+              </div>
+            )
           )}
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -546,12 +496,12 @@ export default function ProductDetailClient({
                 </button>
               ) : (
                 <AddToCartButton
-                  key={`${activePack ?? "single"}::${activePotency ?? "single"}`}
+                  key={activePack ?? "single"}
                   id={product.id}
                   name={product.name}
                   brand={product.brand}
                   packSize={activePack}
-                  potency={activePotency}
+                  potency={null}
                   unitPrice={unitPrice}
                   regularPrice={regularPrice}
                   category={product.category}
@@ -618,8 +568,6 @@ export default function ProductDetailClient({
           )}
         </section>
       )}
-
-      <PotencyGuide />
     </main>
   );
 }
