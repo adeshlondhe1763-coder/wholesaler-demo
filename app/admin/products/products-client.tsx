@@ -10,7 +10,10 @@ import {
   rupees,
   type StockStatus,
 } from "../../../lib/pricing";
-import { isMissingStockStatusError } from "../../../lib/productColumns";
+import {
+  isMissingStockStatusError,
+  isRangeNotSatisfiableError,
+} from "../../../lib/productColumns";
 import Confirm from "../../../components/admin/Confirm";
 import {
   Alert,
@@ -165,14 +168,15 @@ export default function ProductsAdmin() {
     const id = ++reqId.current;
     setLoading(true);
     setError(null);
-    const buildQuery = (useStockStatusCol: boolean) => {
+    const buildFilteredQuery = (useStockStatusCol: boolean, head = false) => {
       let query = supabase
         .from("products")
         .select(useStockStatusCol ? colsWithStatus : colsLegacy, {
           count: "exact",
+          head,
         })
-        .is("deleted_at", null)
-        .order("name");
+        .is("deleted_at", null);
+      if (!head) query = query.order("name");
       const safe = q.replace(/[,()%*\\"]/g, " ").trim();
       if (safe)
         query = query.or(
@@ -197,15 +201,30 @@ export default function ProductsAdmin() {
         query = query
           .not("sale_price", "is", null)
           .gt("sale_ends_at", new Date().toISOString());
+      if (head) return query;
       const from = (page - 1) * PAGE;
       return query.range(from, from + PAGE - 1);
     };
 
-    let { data, count, error: err } = await buildQuery(true);
+    let useStockStatusCol = true;
+    let { data, count, error: err } = await buildFilteredQuery(true);
     if (err && isMissingStockStatusError(err.message)) {
-      ({ data, count, error: err } = await buildQuery(false));
+      useStockStatusCol = false;
+      ({ data, count, error: err } = await buildFilteredQuery(false));
     }
     if (id !== reqId.current) return;
+    if (isRangeNotSatisfiableError(err) && page > 1) {
+      const { count: exactCount, error: countErr } = await buildFilteredQuery(
+        useStockStatusCol,
+        true,
+      );
+      if (id !== reqId.current) return;
+      if (!countErr) {
+        const lastPage = Math.max(1, Math.ceil((exactCount ?? 0) / PAGE));
+        setPage(lastPage < page ? lastPage : 1);
+        return;
+      }
+    }
     if (err) setError(err.message);
     else {
       setRows((data ?? []) as unknown as Row[]);

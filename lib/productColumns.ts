@@ -19,3 +19,15 @@ export function isMissingStockStatusError(message: string | undefined | null) {
 export function isMissingPackPricesError(message: string | undefined | null) {
   return Boolean(message && message.includes("pack_prices"));
 }
+
+export function isRangeNotSatisfiableError(
+  error: { code?: string | null; message?: string | null } | undefined | null,
+) {
+  if (!error) return false;
+  return (
+    error.code === "PGRST103" ||
+    Boolean(
+      error.message?.toLowerCase().includes("requested range not satisfiable"),
+    )
+  );
+}

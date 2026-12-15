@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { supabase } from "../../lib/supabase";
@@ -11,6 +12,7 @@ import {
   PRODUCT_CARD_COLS,
   PRODUCT_CARD_COLS_LEGACY,
   isMissingStockStatusError,
+  isRangeNotSatisfiableError,
 } from "../../lib/productColumns";
 import {
   buildCandidateOrClauses,
@@ -159,15 +161,22 @@ export default async function ProductsPage({
 
   const searchClauses = buildCandidateOrClauses(q);
 
-  const buildProductsQuery = (cols: string, usePaginationRange = true) => {
+  const buildProductsQuery = (
+    cols: string,
+    options?: { usePaginationRange?: boolean; head?: boolean },
+  ) => {
+    const usePaginationRange = options?.usePaginationRange ?? true;
+    const head = options?.head ?? false;
     let query = supabase
       .from("products")
-      .select(cols, { count: "exact" })
+      .select(cols, { count: "exact", head })
       .is("deleted_at", null);
-    query =
-      view === "new"
-        ? query.order("created_at", { ascending: false })
-        : query.order("name");
+    if (!head) {
+      query =
+        view === "new"
+          ? query.order("created_at", { ascending: false })
+          : query.order("name");
+    }
     if (view === "sale") {
       query = query
         .not("sale_price", "is", null)
@@ -178,6 +187,7 @@ export default async function ProductsPage({
     }
     if (brand) query = query.eq("brand", brand);
     if (category) query = query.eq("category", category);
+    if (head) return query;
     if (q.trim()) {
       return query.limit(240);
     }
@@ -237,6 +247,18 @@ export default async function ProductsPage({
     } = await buildProductsQuery(activeCardCols));
   }
 
+  if (isRangeNotSatisfiableError(productsError) && requestedPage > 1) {
+    const { count: exactCount, error: countError } = await buildProductsQuery(
+      "id",
+      { usePaginationRange: false, head: true },
+    );
+    if (!countError) {
+      const lastPage = Math.max(1, Math.ceil((exactCount ?? 0) / pageSize));
+      const targetPage = lastPage < requestedPage ? lastPage : 1;
+      redirect(buildHref({ q, brand, category, view }, targetPage));
+    }
+  }
+
   if (productsError)
     throw new Error(`Unable to load products: ${productsError.message}`);
 
@@ -268,6 +290,10 @@ export default async function ProductsPage({
 
     const ranked = rankSearchMatches(candidates, q);
     total = ranked.length;
+    const searchLastPage = Math.max(1, Math.ceil(total / pageSize));
+    if (requestedPage > searchLastPage) {
+      redirect(buildHref({ q, brand, category, view }, searchLastPage));
+    }
     products = ranked
       .slice(start, start + pageSize)
       .map((entry) => entry.product);

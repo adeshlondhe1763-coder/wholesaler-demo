@@ -24,6 +24,7 @@ import {
   deleteProductImageByUrl,
   uploadProductImage,
 } from "../../../lib/productImage";
+import { isRangeNotSatisfiableError } from "../../../lib/productColumns";
 import { supabase } from "../../../lib/supabase";
 
 type PreviewItem = {
@@ -76,6 +77,7 @@ export default function BulkImagesAdmin() {
         .is("deleted_at", null)
         .order("id", { ascending: true })
         .range(from, from + pageSize - 1);
+      if (isRangeNotSatisfiableError(err) && from > 0) break;
       if (err) {
         setError(err.message);
         return;

@@ -13,7 +13,10 @@ import {
   field,
 } from "../../../components/admin/ui";
 import { rupees, type StockStatus } from "../../../lib/pricing";
-import { isMissingStockStatusError } from "../../../lib/productColumns";
+import {
+  isMissingStockStatusError,
+  isRangeNotSatisfiableError,
+} from "../../../lib/productColumns";
 import {
   CATALOG_FIELD_DEFS,
   STOREFRONT_CATEGORIES,
@@ -140,6 +143,7 @@ async function fetchCatalogSnapshot(): Promise<SnapshotResult> {
       prodErr = legacy.error;
     }
 
+    if (isRangeNotSatisfiableError(prodErr) && from > 0) break;
     if (prodErr) {
       return {
         products: [],

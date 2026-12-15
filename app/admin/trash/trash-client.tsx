@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { refreshCatalogFacets } from "../../../lib/revalidate";
+import { isRangeNotSatisfiableError } from "../../../lib/productColumns";
 import { supabase } from "../../../lib/supabase";
 import Confirm from "../../../components/admin/Confirm";
 import {
@@ -45,6 +46,17 @@ export default function TrashAdmin() {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .range(from, from + PAGE - 1);
+    if (isRangeNotSatisfiableError(err) && page > 1) {
+      const { count: exactCount, error: countErr } = await supabase
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .not("deleted_at", "is", null);
+      if (!countErr) {
+        const lastPage = Math.max(1, Math.ceil((exactCount ?? 0) / PAGE));
+        setPage(lastPage < page ? lastPage : 1);
+        return;
+      }
+    }
     if (err) setError(err.message);
     else {
       setRows((data ?? []) as Row[]);
@@ -62,6 +74,17 @@ export default function TrashAdmin() {
       .from("products")
       .update({ deleted_at: null })
       .eq("id", r.id);
+    if (isRangeNotSatisfiableError(err) && page > 1) {
+      const { count: exactCount, error: countErr } = await supabase
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .not("deleted_at", "is", null);
+      if (!countErr) {
+        const lastPage = Math.max(1, Math.ceil((exactCount ?? 0) / PAGE));
+        setPage(lastPage < page ? lastPage : 1);
+        return;
+      }
+    }
     if (err) setError(err.message);
     else {
       await refreshCatalogFacets().catch(() => {});
@@ -78,6 +101,17 @@ export default function TrashAdmin() {
       .eq("id", target.id);
     setBusy(false);
     setTarget(null);
+    if (isRangeNotSatisfiableError(err) && page > 1) {
+      const { count: exactCount, error: countErr } = await supabase
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .not("deleted_at", "is", null);
+      if (!countErr) {
+        const lastPage = Math.max(1, Math.ceil((exactCount ?? 0) / PAGE));
+        setPage(lastPage < page ? lastPage : 1);
+        return;
+      }
+    }
     if (err) setError(err.message);
     else {
       await refreshCatalogFacets().catch(() => {});
