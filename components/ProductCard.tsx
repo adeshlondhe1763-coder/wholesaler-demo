@@ -43,6 +43,11 @@ export default function ProductCard({
   const isLowStock = stockStatus === "low_stock";
   const { packs, hasDistinctPrices, minUnitPrice } = resolveProductPacks(product);
   const defaultPack = packs[0];
+  const defaultPotency =
+    product.potency
+      ?.split(/\s*\/\s*/)
+      .map((s) => s.trim())
+      .find(Boolean) ?? product.potency;
   const hasPrice = showPrices && defaultPack.hasPrice;
   const onSale = showPrices && defaultPack.onSale;
   const price = defaultPack.unitPrice;
@@ -158,7 +163,7 @@ export default function ProductCard({
             name={product.name}
             brand={product.brand}
             packSize={defaultPack.pack || product.pack_size}
-            potency={product.potency}
+            potency={defaultPotency}
             unitPrice={price}
             regularPrice={regularPrice}
             category={product.category}

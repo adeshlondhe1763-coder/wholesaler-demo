@@ -73,6 +73,11 @@ const categoryInfo: Record<string, { dot: string; en: string; mr: string }> = {
     en: "Ready-to-use drops. Check each label for how it is used.",
     mr: "थेट वापरायचे ड्रॉप्स. कसे वापरायचे ते प्रत्येक लेबलवर पाहा.",
   },
+  "Personal Care": {
+    dot: "bg-teal-500",
+    en: "Everyday personal, oral, hair, skin, and baby care products.",
+    mr: "दैनंदिन वैयक्तिक निगा, केस, त्वचा, दंत व बाळांची काळजी उत्पादने.",
+  },
 };
 
 const viewInfo: Record<

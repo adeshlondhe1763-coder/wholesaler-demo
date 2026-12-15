@@ -117,6 +117,7 @@ export const STOREFRONT_CATEGORIES = [
   "Ointments & Oils",
   "Tonics & Syrups",
   "Drops",
+  "Personal Care",
 ] as const;
 
 export const CATALOG_FIELD_DEFS: {

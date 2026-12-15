@@ -8,6 +8,7 @@ const categoryMr: Record<string, string> = {
   "Ointments & Oils": "मलम व तेल",
   "Tonics & Syrups": "टॉनिक व सिरप",
   Drops: "ड्रॉप्स",
+  "Personal Care": "वैयक्तिक निगा",
 };
 
 export default function CategoryLabel({ name }: { name: string }) {

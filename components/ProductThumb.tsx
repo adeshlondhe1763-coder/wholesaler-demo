@@ -18,6 +18,7 @@ export const looks: Record<string, Look> = {
   "Ointments & Oils": { kind: "tube", accent: "#9f1239", tint: "#fecdd3" },
   "Tonics & Syrups": { kind: "tonic", accent: "#5b21b6", tint: "#ddd6fe" },
   Drops: { kind: "dropper", accent: "#0e7490", tint: "#a5f3fc" },
+  "Personal Care": { kind: "tube", accent: "#0f766e", tint: "#ccfbf1" },
 };
 const fallback: Look = { kind: "dropper", accent: "#047857", tint: "#a7f3d0" };
 

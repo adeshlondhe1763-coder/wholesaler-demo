@@ -201,6 +201,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
       const updates: {
         id: CartItem["id"];
         packSize: string | null;
+        potency: string | null;
         unitPrice: number;
         regularPrice: number;
         stockQty: number | null;
@@ -229,6 +230,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           updates.push({
             id: item.id,
             packSize: item.packSize,
+            potency: item.potency,
             unitPrice,
             regularPrice,
             stockQty: null,
@@ -503,7 +505,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                     : 0;
                 return (
                   <li
-                    key={cartLineKey(it.id, it.packSize)}
+                    key={cartLineKey(it.id, it.packSize, it.potency)}
                     className={`p-4 ${gone ? "bg-stone-50" : ""}`}
                   >
                     <div className="flex gap-4">
@@ -578,7 +580,9 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                       ) : (
                         <QtyControl
                           qty={it.qty}
-                          onChange={(n) => setQty(it.id, n, it.packSize)}
+                          onChange={(n) =>
+                            setQty(it.id, n, it.packSize, it.potency)
+                          }
                         />
                       )}
                       <div className="flex items-center gap-5">
@@ -594,7 +598,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                           type="button"
                           onClick={() => {
                             setSentOrderWaUrl(null);
-                            removeItem(it.id, it.packSize);
+                            removeItem(it.id, it.packSize, it.potency);
                           }}
                           className="text-sm font-medium text-rose-700 hover:underline"
                         >
