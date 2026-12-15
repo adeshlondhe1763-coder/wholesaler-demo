@@ -34,7 +34,7 @@ export const metadata = { title: "Our medicines" };
 
 const pageSize = 24;
 const posterCols =
-  "id, name, brand, category, potency, regular_price, sale_price";
+  "id, name, brand, category, potency, regular_price, sale_price, image_url";
 
 type SearchParams = { [key: string]: string | string[] | undefined };
 type Filters = { q: string; brand: string; category: string; view: string };
@@ -218,7 +218,7 @@ export default async function ProductsPage({
           .is("deleted_at", null)
           .eq("in_stock", true)
           .order("created_at", { ascending: false })
-          .limit(3),
+          .limit(12),
     hasFilters
       ? emptyPoster
       : supabase
@@ -336,15 +336,23 @@ export default async function ProductsPage({
   }
 
   // The poster is a nice extra: if its data fails to load, the page still works
-  const newest = newestError ? [] : ((newestRows ?? []) as PosterItem[]);
+  const newestPool = newestError ? [] : ((newestRows ?? []) as PosterItem[]);
+  const newest = [
+    ...newestPool.filter((p) => Boolean(p.image_url)),
+    ...newestPool.filter((p) => !p.image_url),
+  ].slice(0, 3);
   const saleAll =
     saleError || !settings.show_prices
       ? []
       : ((saleRows ?? []) as PosterItem[]);
   const pct = (p: PosterItem) =>
     Math.round((1 - Number(p.sale_price) / Number(p.regular_price)) * 100);
-  const saleTop = [...saleAll].sort((a, b) => pct(b) - pct(a)).slice(0, 3);
-  const maxOff = saleTop.length ? pct(saleTop[0]) : 0;
+  const saleSorted = [...saleAll].sort((a, b) => pct(b) - pct(a));
+  const saleTop = [
+    ...saleSorted.filter((p) => Boolean(p.image_url)),
+    ...saleSorted.filter((p) => !p.image_url),
+  ].slice(0, 3);
+  const maxOff = saleSorted.length ? pct(saleSorted[0]) : 0;
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const filters: Filters = { q, brand, category, view };

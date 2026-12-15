@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Illustration, looks } from "./ProductThumb";
+import ProductThumb from "./ProductThumb";
 import { useAutoAdvance } from "./useAutoAdvance";
 import { pick, useLang } from "./useLang";
 import T from "./T";
@@ -14,6 +14,7 @@ export type PosterItem = {
   potency: string | null;
   regular_price: number;
   sale_price: number | null;
+  image_url: string | null;
 };
 
 const INTERVAL = 5000;
@@ -56,7 +57,6 @@ function ItemSpotlight({
   index: number;
   isSale: boolean;
 }) {
-  const look = (item.category && looks[item.category]) || looks.Dilutions;
   const off =
     isSale &&
     item.sale_price != null &&
@@ -71,14 +71,17 @@ function ItemSpotlight({
         index === 2 ? "hidden xl:flex" : "flex"
       }`}
     >
-      <div className="flex h-12 w-10 shrink-0 items-center justify-center drop-shadow-[0_8px_12px_rgba(0,0,0,0.45)]">
-        <Illustration
-          look={look}
+      <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5 shadow-[0_6px_12px_rgba(0,0,0,0.35)]">
+        <ProductThumb
+          category={item.category}
+          imageUrl={item.image_url}
           name={item.name}
-          brand={item.brand ?? ""}
-          potency=""
+          brand={item.brand}
+          potency={null}
+          size={120}
           backdrop={false}
-          className="h-full w-auto max-w-full"
+          className="aspect-square size-full bg-white"
+          imgPadding="p-0.5"
         />
       </div>
       <div className="min-w-0 flex-1">

@@ -99,6 +99,15 @@ export default async function HomePage() {
   const brandList = brands.length ? brands : shop.brands;
   const brandLine = `${brandList.slice(0, 5).join(", ")}.`;
 
+  const heroFeatured = [
+    ...newProducts.filter((p) => Boolean(p.image_url)),
+    ...newProducts.filter((p) => !p.image_url),
+  ].slice(0, 3);
+  const heroSale = [
+    ...saleProducts.filter((p) => Boolean(p.image_url)),
+    ...saleProducts.filter((p) => !p.image_url),
+  ].slice(0, 3);
+
   const trust = [
     {
       icon: <PackageIcon />,
@@ -162,7 +171,12 @@ export default async function HomePage() {
         </div>
       )}
 
-      <HeroCarousel maxOff={showSale ? maxOff : 0} brands={brandList} />
+      <HeroCarousel
+        maxOff={showSale ? maxOff : 0}
+        brands={brandList}
+        featuredProducts={heroFeatured}
+        saleProducts={heroSale}
+      />
 
       <section className="grid gap-5 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
         {trust.map((t, i) => (

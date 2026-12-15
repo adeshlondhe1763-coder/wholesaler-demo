@@ -4,7 +4,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
-import { Illustration, looks } from "./ProductThumb";
+import ProductThumb from "./ProductThumb";
+import type { PosterItem } from "./ProductsPoster";
 import { useAutoAdvance } from "./useAutoAdvance";
 import { pick, useLang } from "./useLang";
 import T from "./T";
@@ -92,14 +93,54 @@ function Ghost({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+function StagePhotoTile({
+  item,
+  fallbackName,
+  fallbackBrand,
+  fallbackCategory,
+  className,
+}: {
+  item?: PosterItem;
+  fallbackName: string;
+  fallbackBrand: string;
+  fallbackCategory: string;
+  className: string;
+}) {
+  const name = item?.name ?? fallbackName;
+  const brand = item?.brand ?? fallbackBrand;
+  const category = item?.category ?? fallbackCategory;
+  return (
+    <div
+      className={`overflow-hidden rounded-2xl border border-gold-400/35 bg-white p-1.5 shadow-[0_18px_28px_rgba(0,0,0,0.45)] ${className}`}
+    >
+      <ProductThumb
+        category={category}
+        imageUrl={item?.image_url ?? null}
+        name={name}
+        brand={brand}
+        potency={null}
+        size={320}
+        backdrop={false}
+        className="aspect-square size-full overflow-hidden rounded-xl bg-white"
+        imgPadding="p-1"
+      />
+    </div>
+  );
+}
+
 function ApothecaryBottleStage({
   badge,
   sublabel,
+  items = [],
 }: {
   badge?: ReactNode;
   sublabel?: ReactNode;
+  items?: PosterItem[];
 }) {
   const b = shop.brands;
+  const left = items[1];
+  const center = items[0];
+  const right = items[2];
   return (
     <div className="relative mx-auto flex h-64 w-full max-w-[22rem] items-center justify-center">
       {/* Arch architectural backdrop */}
@@ -128,43 +169,40 @@ function ApothecaryBottleStage({
         </div>
       )}
 
-      <div className="relative z-10 flex w-full items-end justify-center px-4 pt-4">
-        <div className="-mr-5 mb-1 w-[36%] -rotate-6 drop-shadow-[0_14px_18px_rgba(0,0,0,0.45)]">
-          <Illustration
-            look={looks["Mother Tinctures"]}
-            name="Calendula"
-            brand={b[1] ?? b[0]}
-            potency="100 ml"
-            backdrop={false}
-            className="h-auto w-full"
-          />
-        </div>
-        <div className="relative z-10 w-[47%] drop-shadow-[0_20px_24px_rgba(0,0,0,0.55)]">
-          <Illustration
-            look={looks.Dilutions}
-            name="Arnica Montana"
-            brand={b[0]}
-            potency="30 ml"
-            backdrop={false}
-            className="h-auto w-full"
-          />
-        </div>
-        <div className="-ml-5 mb-1 w-[36%] rotate-6 drop-shadow-[0_14px_18px_rgba(0,0,0,0.45)]">
-          <Illustration
-            look={looks["Biochemic Tablets"]}
-            name="Silicea"
-            brand={b[2] ?? b[0]}
-            potency="25 g"
-            backdrop={false}
-            className="h-auto w-full"
-          />
-        </div>
+      <div className="relative z-10 flex w-full items-end justify-center px-3 pt-6">
+        <StagePhotoTile
+          item={left}
+          fallbackName="Calendula"
+          fallbackBrand={b[1] ?? b[0]}
+          fallbackCategory="Mother Tinctures"
+          className="-mr-4 mb-2 w-[31%] -rotate-6"
+        />
+        <StagePhotoTile
+          item={center}
+          fallbackName="Arnica Montana"
+          fallbackBrand={b[0]}
+          fallbackCategory="Dilutions"
+          className="relative z-10 w-[41%]"
+        />
+        <StagePhotoTile
+          item={right}
+          fallbackName="Silicea"
+          fallbackBrand={b[2] ?? b[0]}
+          fallbackCategory="Biochemic Tablets"
+          className="-ml-4 mb-2 w-[31%] rotate-6"
+        />
       </div>
     </div>
   );
 }
 
-function BrandShowcaseCard({ brands }: { brands: string[] }) {
+function BrandShowcaseCard({
+  brands,
+  spotlight,
+}: {
+  brands: string[];
+  spotlight?: PosterItem;
+}) {
   const featured = brands.slice(0, 6);
   const b = shop.brands;
   return (
@@ -178,7 +216,7 @@ function BrandShowcaseCard({ brands }: { brands: string[] }) {
         </span>
       </div>
 
-      <div className="mt-3.5 grid grid-cols-[1fr_5.5rem] items-center gap-3">
+      <div className="mt-3.5 grid grid-cols-[1fr_6rem] items-center gap-3">
         <div className="grid grid-cols-2 gap-2">
           {featured.map((brand) => (
             <Link
@@ -197,16 +235,21 @@ function BrandShowcaseCard({ brands }: { brands: string[] }) {
           ))}
         </div>
 
-        <div className="flex flex-col items-center rounded-xl border border-gold-400/20 bg-white/8 p-2">
-          <Illustration
-            look={looks.Dilutions}
-            name="Arnica Montana"
-            brand={featured[0] ?? b[0]}
-            potency="30 ml"
-            backdrop={false}
-            className="h-24 w-auto drop-shadow-[0_10px_14px_rgba(0,0,0,0.45)]"
-          />
-          <span className="mt-1 text-[9px] font-medium uppercase tracking-widest text-gold-400/90">
+        <div className="flex flex-col items-center rounded-xl border border-gold-400/20 bg-white/8 p-1.5">
+          <div className="size-20 overflow-hidden rounded-lg bg-white p-0.5 shadow-md">
+            <ProductThumb
+              category={spotlight?.category ?? "Dilutions"}
+              imageUrl={spotlight?.image_url ?? null}
+              name={spotlight?.name ?? "SBL Medicine"}
+              brand={spotlight?.brand ?? featured[0] ?? b[0]}
+              potency={null}
+              size={200}
+              backdrop={false}
+              className="aspect-square size-full bg-white"
+              imgPadding="p-0.5"
+            />
+          </div>
+          <span className="mt-1.5 text-[9px] font-medium uppercase tracking-widest text-gold-400/90">
             <T en="Sealed packs" mr="सीलबंद पॅक" />
           </span>
         </div>
@@ -244,11 +287,21 @@ const orderSteps = [
 export default function HeroCarousel({
   maxOff,
   brands,
+  featuredProducts = [],
+  saleProducts = [],
 }: {
   maxOff: number;
   brands: string[];
+  featuredProducts?: PosterItem[];
+  saleProducts?: PosterItem[];
 }) {
   const lang = useLang();
+  const offerShowcase = [
+    ...saleProducts,
+    ...featuredProducts.filter(
+      (f) => !saleProducts.some((s) => s.id === f.id),
+    ),
+  ].slice(0, 3);
 
   const slides: Slide[] = [
     {
@@ -286,6 +339,7 @@ export default function HeroCarousel({
         <ApothecaryBottleStage
           badge={<T en="Genuine stock" mr="अस्सल औषधे" />}
           sublabel={<T en="Direct WhatsApp order" mr="थेट WhatsApp ऑर्डर" />}
+          items={featuredProducts}
         />
       ),
     },
@@ -331,6 +385,7 @@ export default function HeroCarousel({
                   />
                 }
                 sublabel={<T en="Selected packs" mr="निवडक औषधांवर" />}
+                items={offerShowcase}
               />
             ),
           } satisfies Slide,
@@ -484,7 +539,9 @@ export default function HeroCarousel({
           </div>
         </>
       ),
-      art: <BrandShowcaseCard brands={brands} />,
+      art: (
+        <BrandShowcaseCard brands={brands} spotlight={featuredProducts[0]} />
+      ),
     },
   ];
 
