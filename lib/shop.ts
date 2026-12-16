@@ -24,7 +24,14 @@ export const shop = {
   heroImage: "/hero.jpg", // e.g. "/shop.jpg" after you copy a photo into the public folder
   logo: "/brand/logo-full.png",
   mapQuery: "Suman Homeo Pharmacy Venegaon Solapur",
-  brands: ["SBL", "Bakson", "Wheezal", "NewLife", "Adven"], // confirm spelling with him
+  brands: [
+    "Adven",
+    "Bakson",
+    "Dr. Reckeweg & Co. GmbH",
+    "NewLife",
+    "SBL",
+    "Wheezal",
+  ], // fallback when product_brands view is empty
 };
 
 export function formatShopPhone(whatsappNumber?: string | null): {

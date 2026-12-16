@@ -135,6 +135,8 @@ export default function ProductsAdmin() {
   const [qInput, setQInput] = useState("");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<(typeof statuses)[number][0]>("all");
+  const [brand, setBrand] = useState("");
+  const [brands, setBrands] = useState<string[]>([]);
   const [category, setCategory] = useState("");
   const [categories, setCategories] = useState<string[]>([]);
   const [page, setPage] = useState(1);
@@ -155,13 +157,24 @@ export default function ProductsAdmin() {
   }, [qInput]);
 
   useEffect(() => {
-    supabase
-      .from("product_categories")
-      .select("category")
-      .order("category")
-      .then(({ data }) =>
-        setCategories((data ?? []).map((r) => r.category as string)),
+    Promise.all([
+      supabase.from("product_brands").select("brand").order("brand"),
+      supabase
+        .from("product_categories")
+        .select("category")
+        .order("category"),
+    ]).then(([brandRes, catRes]) => {
+      setBrands(
+        (brandRes.data ?? [])
+          .map((r) => r.brand)
+          .filter((b): b is string => typeof b === "string" && b.length > 0),
       );
+      setCategories(
+        (catRes.data ?? [])
+          .map((r) => r.category)
+          .filter((c): c is string => typeof c === "string" && c.length > 0),
+      );
+    });
   }, []);
 
   const load = useCallback(async () => {
@@ -182,6 +195,7 @@ export default function ProductsAdmin() {
         query = query.or(
           `name.ilike.%${safe}%,brand.ilike.%${safe}%,marg_code.ilike.%${safe}%`,
         );
+      if (brand) query = query.eq("brand", brand);
       if (category) query = query.eq("category", category);
       if (useStockStatusCol) {
         if (status === "in") query = query.eq("stock_status", "in_stock");
@@ -231,7 +245,7 @@ export default function ProductsAdmin() {
       setTotal(count ?? 0);
     }
     setLoading(false);
-  }, [q, category, status, page]);
+  }, [q, brand, category, status, page]);
 
   useEffect(() => {
     queueMicrotask(load);
@@ -287,7 +301,7 @@ export default function ProductsAdmin() {
       )}
 
       <Card flush>
-        <div className="grid gap-3 border-b border-stone-100 p-4 sm:grid-cols-[1fr_11rem_11rem]">
+        <div className="grid gap-3 border-b border-stone-100 p-4 sm:grid-cols-[1fr_10rem_11rem_11rem]">
           <div className="relative">
             <Icon
               name="search"
@@ -313,6 +327,22 @@ export default function ProductsAdmin() {
             {statuses.map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
+              </option>
+            ))}
+          </select>
+          <select
+            className={field}
+            value={brand}
+            onChange={(e) => {
+              setBrand(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by brand"
+          >
+            <option value="">All brands</option>
+            {brands.map((b) => (
+              <option key={b} value={b}>
+                {b}
               </option>
             ))}
           </select>

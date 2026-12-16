@@ -74,7 +74,6 @@ export default async function HomePage() {
     throw new Error(`Unable to load new products: ${newRes.error.message}`);
 
   const showPrices = settings.show_prices;
-  const brands = brandListAll.slice(0, 12);
   const newProducts = (newRes.data ?? []) as unknown as ProductCardData[];
   const saleProducts = ((saleRes.data ?? []) as unknown as ProductCardData[])
     .filter((p) => isSaleActive(p.sale_price, p.sale_ends_at))
@@ -96,8 +95,8 @@ export default async function HomePage() {
   }, null);
 
   const showSale = showPrices && saleProducts.length > 0;
-  const brandList = brands.length ? brands : shop.brands;
-  const brandLine = `${brandList.slice(0, 5).join(", ")}.`;
+  const brandList = brandListAll.length ? brandListAll : shop.brands;
+  const brandLine = `${brandList.join(", ")}.`;
 
   const heroFeatured = [
     ...newProducts.filter((p) => Boolean(p.image_url)),

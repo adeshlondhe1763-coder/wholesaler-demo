@@ -32,10 +32,6 @@ export async function getCachedSettings(): Promise<ShopSettings> {
 }
 
 export async function getCachedBrands(): Promise<string[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("catalog-brands");
-
   const { data, error } = await supabase
     .from("product_brands")
     .select("brand")
@@ -51,10 +47,6 @@ export async function getCachedBrands(): Promise<string[]> {
 }
 
 export async function getCachedCategories(): Promise<string[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("catalog-categories");
-
   const { data, error } = await supabase
     .from("product_categories")
     .select("category")
