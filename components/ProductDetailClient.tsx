@@ -73,14 +73,29 @@ function ProductDescriptionContent({
           </div>
         )}
 
+        {parsed.keyBenefits.length > 0 && (
+          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-800">
+              {mr ? "मुख्य फायदे व उपयोग (Key benefits)" : "Key benefits & uses"}
+            </h3>
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-stone-700">
+              {parsed.keyBenefits.map((b, idx) => (
+                <li key={`${idx}-${b.slice(0, 24)}`} className="leading-snug">
+                  {b}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {parsed.dosage.length > 0 && (
           <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
             <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-800">
               {mr ? "मात्रा / वापर (Dosage)" : "Dosage & directions"}
             </h3>
             <ul className="mt-2 space-y-1.5 text-sm text-stone-700">
-              {parsed.dosage.map((d) => (
-                <li key={d} className="leading-snug">
+              {parsed.dosage.map((d, idx) => (
+                <li key={`${idx}-${d.slice(0, 24)}`} className="leading-snug">
                   {d}
                 </li>
               ))}
@@ -96,6 +111,21 @@ function ProductDescriptionContent({
             <p className="mt-2 text-sm font-medium text-stone-800">
               {parsed.presentation}
             </p>
+          </div>
+        )}
+
+        {parsed.safetyInfo.length > 0 && (
+          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-800">
+              {mr ? "सुरक्षा व साठवणूक माहिती (Safety info)" : "Safety & storage information"}
+            </h3>
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-stone-700">
+              {parsed.safetyInfo.map((s, idx) => (
+                <li key={`${idx}-${s.slice(0, 24)}`} className="leading-snug">
+                  {s}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
