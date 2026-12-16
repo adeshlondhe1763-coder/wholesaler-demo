@@ -28,7 +28,7 @@ export const shop = {
     "Adven",
     "Bakson",
     "Dr. Reckeweg & Co. GmbH",
-    "NewLife",
+    "New Life",
     "SBL",
     "Wheezal",
   ], // fallback when product_brands view is empty

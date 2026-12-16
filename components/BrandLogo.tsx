@@ -10,6 +10,7 @@ const brandLogos: Record<string, string> = {
   "dr-reckeweg": "/brands/dr-reckeweg.svg",
   "dr-reckeweg-co-gmbh": "/brands/dr-reckeweg.svg",
   newlife: "/brands/newlife.svg",
+  "new-life": "/brands/newlife.svg",
   sbl: "/brands/sbl.svg",
   wheezal: "/brands/wheezal.svg",
 };
