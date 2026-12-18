@@ -15,6 +15,7 @@ import {
   isRangeNotSatisfiableError,
 } from "../../../lib/productColumns";
 import Confirm from "../../../components/admin/Confirm";
+import ProductThumb from "../../../components/ProductThumb";
 import {
   Alert,
   Badge,
@@ -393,11 +394,16 @@ export default function ProductsAdmin() {
                       <div className="flex items-center gap-3">
                         <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-stone-100 text-stone-400">
                           {r.image_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={r.image_url}
-                              alt=""
-                              className="size-full object-cover"
+                            <ProductThumb
+                              category={r.category}
+                              imageUrl={r.image_url}
+                              name={r.name}
+                              brand={r.brand}
+                              potency={r.potency}
+                              size={80}
+                              imgPadding="p-0"
+                              backdrop={false}
+                              className="size-full overflow-hidden bg-stone-100"
                             />
                           ) : (
                             <Icon name="image" className="size-5" />

@@ -30,9 +30,11 @@ export type ProductCardData = {
 export default function ProductCard({
   product,
   showPrices,
+  priority = false,
 }: {
   product: ProductCardData;
   showPrices: boolean;
+  priority?: boolean;
 }) {
   const stockStatus = resolveStockStatus(
     product.in_stock,
@@ -67,6 +69,7 @@ export default function ProductCard({
             name={product.name}
             brand={product.brand}
             potency={null}
+            priority={priority}
             compact
           />
           {onSale && (

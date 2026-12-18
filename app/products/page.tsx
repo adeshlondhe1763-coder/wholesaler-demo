@@ -601,11 +601,12 @@ export default async function ProductsPage({
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-          {products.map((product) => (
+          {products.map((product, index) => (
             <li key={product.id}>
               <ProductCard
                 product={product}
                 showPrices={settings.show_prices}
+                priority={index < 6}
               />
             </li>
           ))}

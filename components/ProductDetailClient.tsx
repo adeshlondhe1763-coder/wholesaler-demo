@@ -285,6 +285,7 @@ export default function ProductDetailClient({
             name={product.name}
             brand={product.brand}
             potency={null}
+            variant="full"
             size={800}
             className="aspect-square w-full overflow-hidden"
             imgPadding="p-6"

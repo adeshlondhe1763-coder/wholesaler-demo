@@ -119,9 +119,13 @@ export default async function HomePage() {
           />
           <div className="mt-6">
             <ScrollRow label="best sellers">
-              {bestSellerProducts.map((product) => (
+              {bestSellerProducts.map((product, index) => (
                 <li key={product.id} className={rowItem}>
-                  <ProductCard product={product} showPrices={showPrices} />
+                  <ProductCard
+                    product={product}
+                    showPrices={showPrices}
+                    priority={index < 6}
+                  />
                 </li>
               ))}
             </ScrollRow>

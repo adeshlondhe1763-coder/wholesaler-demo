@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import {
+  getThumbUrl,
   isSupabaseProductImageUrl,
   productImageAlt,
 } from "../lib/productImage";
@@ -354,6 +355,8 @@ export default function ProductThumb({
   compact = false,
   className,
   imgPadding,
+  variant = "thumb",
+  priority = false,
 }: {
   category: string | null;
   imageUrl: string | null;
@@ -365,10 +368,24 @@ export default function ProductThumb({
   compact?: boolean;
   className?: string;
   imgPadding?: string;
+  variant?: "thumb" | "full";
+  priority?: boolean;
 }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [failedSources, setFailedSources] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [loadedSource, setLoadedSource] = useState<string | null>(null);
   const look = (category && looks[category]) || fallback;
-  const showImage = Boolean(imageUrl && failedUrl !== imageUrl);
+  const thumbnailUrl = variant === "full" ? imageUrl : getThumbUrl(imageUrl);
+  const useOriginalFallback = Boolean(
+    imageUrl &&
+      thumbnailUrl &&
+      thumbnailUrl !== imageUrl &&
+      failedSources.has(thumbnailUrl),
+  );
+  const sourceUrl = useOriginalFallback ? imageUrl : thumbnailUrl;
+  const showImage = Boolean(sourceUrl && !failedSources.has(sourceUrl));
+  const imageLoaded = Boolean(sourceUrl && loadedSource === sourceUrl);
   const alt = productImageAlt(name, brand, potency);
   const boxClass =
     className ??
@@ -376,30 +393,56 @@ export default function ProductThumb({
   const padClass = imgPadding ?? (compact ? "p-2" : "p-3");
   const imgClass = `size-full object-contain ${padClass} mix-blend-multiply`;
 
+  const handleImageError = () => {
+    if (!sourceUrl) return;
+    setFailedSources((current) => {
+      if (current.has(sourceUrl)) return current;
+      const next = new Set(current);
+      next.add(sourceUrl);
+      return next;
+    });
+  };
+
+  const handleImageLoad = () => {
+    if (sourceUrl) setLoadedSource(sourceUrl);
+  };
+
   return (
-    <div className={boxClass}>
-      {showImage && imageUrl ? (
-        isSupabaseProductImageUrl(imageUrl) ? (
+    <div className={`relative ${boxClass}`}>
+      {showImage && !imageLoaded && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-0 bg-neutral-200"
+        />
+      )}
+      {showImage && sourceUrl ? (
+        isSupabaseProductImageUrl(sourceUrl) ? (
           <Image
-            src={imageUrl}
+            src={sourceUrl}
             alt={alt}
             width={size}
             height={size}
-            loading="lazy"
+            loading={priority ? "eager" : "lazy"}
+            decoding={priority ? undefined : "async"}
+            fetchPriority={priority ? "high" : "auto"}
             unoptimized
-            onError={() => setFailedUrl(imageUrl)}
-            className={imgClass}
+            onError={handleImageError}
+            onLoad={handleImageLoad}
+            className={`relative z-10 ${imgClass}`}
           />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={imageUrl}
+            src={sourceUrl}
             alt={alt}
             width={size}
             height={size}
-            loading="lazy"
-            onError={() => setFailedUrl(imageUrl)}
-            className={imgClass}
+            loading={priority ? "eager" : "lazy"}
+            decoding={priority ? undefined : "async"}
+            fetchPriority={priority ? "high" : "auto"}
+            onError={handleImageError}
+            onLoad={handleImageLoad}
+            className={`relative z-10 ${imgClass}`}
           />
         )
       ) : (

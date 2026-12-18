@@ -139,6 +139,33 @@ export function isSupabaseProductImageUrl(src: string): boolean {
   }
 }
 
+function thumbnailStoragePath(originalPath: string): string {
+  const slashIndex = originalPath.lastIndexOf("/");
+  const extensionIndex = originalPath.lastIndexOf(".");
+  const pathWithoutExtension =
+    extensionIndex > slashIndex
+      ? originalPath.slice(0, extensionIndex)
+      : originalPath;
+  return `thumbs/${pathWithoutExtension}.webp`;
+}
+
+export function getThumbUrl(
+  imageUrl: string | null | undefined,
+): string | null {
+  if (!imageUrl || !isSupabaseProductImageUrl(imageUrl)) return imageUrl ?? null;
+
+  const url = new URL(imageUrl);
+  const originalPath = url.pathname.slice(BUCKET_PREFIX.length);
+  if (originalPath.startsWith("thumbs/")) return imageUrl;
+
+  const slashIndex = originalPath.lastIndexOf("/");
+  const extensionIndex = originalPath.lastIndexOf(".");
+  if (extensionIndex <= slashIndex) return imageUrl;
+
+  url.pathname = `${BUCKET_PREFIX}${thumbnailStoragePath(originalPath)}`;
+  return url.toString();
+}
+
 export function extractStoragePath(imageUrl: string | null | undefined): string | null {
   if (!imageUrl) return null;
   try {
@@ -168,6 +195,28 @@ export function toProductImageSlug(
   return slug || "medicine";
 }
 
+async function createProductThumbnail(blob: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const width = Math.min(240, bitmap.width);
+    const height = Math.max(1, Math.round((bitmap.height * width) / bitmap.width));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser cannot process images.");
+
+    context.drawImage(bitmap, 0, 0, width, height);
+    const thumbnail = await encodeCanvas(canvas, "image/webp", 0.72);
+    if (!thumbnail || thumbnail.type !== "image/webp") {
+      throw new Error("Could not create a WebP thumbnail.");
+    }
+    return thumbnail;
+  } finally {
+    bitmap.close();
+  }
+}
+
 export async function uploadProductImage(
   client: SupabaseClient,
   productNameOrId: string | number | null | undefined,
@@ -176,6 +225,8 @@ export async function uploadProductImage(
   const nameSlug = toProductImageSlug(productNameOrId);
   const unique = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const path = `products/${nameSlug}-${unique}.${compressed.ext}`;
+  const thumbnail = await createProductThumbnail(compressed.blob);
+  const thumbnailPath = thumbnailStoragePath(path);
 
   const { error } = await client.storage
     .from(PRODUCT_IMAGE_BUCKET)
@@ -186,6 +237,26 @@ export async function uploadProductImage(
     });
 
   if (error) throw new Error(error.message);
+
+  const { error: thumbnailError } = await client.storage
+    .from(PRODUCT_IMAGE_BUCKET)
+    .upload(thumbnailPath, thumbnail, {
+      contentType: "image/webp",
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+  if (thumbnailError) {
+    const { error: cleanupError } = await client.storage
+      .from(PRODUCT_IMAGE_BUCKET)
+      .remove([path, thumbnailPath]);
+    const cleanupMessage = cleanupError
+      ? ` Original cleanup failed: ${cleanupError.message}`
+      : "";
+    throw new Error(
+      `Thumbnail upload failed: ${thumbnailError.message}.${cleanupMessage}`,
+    );
+  }
 
   const { data } = client.storage
     .from(PRODUCT_IMAGE_BUCKET)
@@ -200,7 +271,9 @@ export async function deleteProductImageByUrl(
 ): Promise<void> {
   const path = extractStoragePath(imageUrl);
   if (!path) return;
-  await client.storage.from(PRODUCT_IMAGE_BUCKET).remove([path]);
+  await client.storage
+    .from(PRODUCT_IMAGE_BUCKET)
+    .remove([path, thumbnailStoragePath(path)]);
 }
 
 export async function deleteProductImageByPath(
@@ -208,5 +281,7 @@ export async function deleteProductImageByPath(
   path: string | null | undefined,
 ): Promise<void> {
   if (!path) return;
-  await client.storage.from(PRODUCT_IMAGE_BUCKET).remove([path]);
+  await client.storage
+    .from(PRODUCT_IMAGE_BUCKET)
+    .remove([path, thumbnailStoragePath(path)]);
 }
