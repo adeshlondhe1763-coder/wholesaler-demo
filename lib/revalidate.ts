@@ -8,10 +8,9 @@ export async function refreshSettingsCache(): Promise<void> {
   await revalidateSettingsAction();
 }
 
-/**
- * Refresh cached brand and category facets.
- * Call from admin mutations, bulk product import, and stock upload when finished.
- */
-export async function refreshCatalogFacets(): Promise<void> {
-  await revalidateCatalogFacetsAction();
+/** Refresh cached public catalog data after a product mutation. */
+export async function refreshCatalogFacets(
+  productId?: number | string,
+): Promise<void> {
+  await revalidateCatalogFacetsAction(productId);
 }

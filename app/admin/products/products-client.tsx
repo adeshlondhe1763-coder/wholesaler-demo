@@ -115,6 +115,8 @@ function StockSelect({
         stock_qty: row.stock_qty,
       });
       onError(error.message);
+    } else {
+      await refreshCatalogFacets(row.id).catch(() => {});
     }
   }
 
@@ -269,7 +271,7 @@ export default function ProductsAdmin() {
     if (err) {
       setError(err.message);
     } else {
-      await refreshCatalogFacets().catch(() => {});
+      await refreshCatalogFacets(binRow.id).catch(() => {});
       setRows((rs) => rs.filter((r) => r.id !== binRow.id));
       setTotal((t) => Math.max(0, t - 1));
     }

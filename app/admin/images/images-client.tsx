@@ -26,6 +26,7 @@ import {
 } from "../../../lib/productImage";
 import { isRangeNotSatisfiableError } from "../../../lib/productColumns";
 import { supabase } from "../../../lib/supabase";
+import { refreshCatalogFacets } from "../../../lib/revalidate";
 
 type PreviewItem = {
   entry: BulkMatchEntry<File>;
@@ -210,6 +211,18 @@ export default function BulkImagesAdmin() {
       } finally {
         completed++;
         setProgress({ done: completed, total: matchedEntries.length });
+      }
+    }
+
+    if (rows.some((row) => row.result === "uploaded")) {
+      try {
+        await refreshCatalogFacets();
+      } catch (error) {
+        setError(
+          `Images uploaded, but the cached catalog could not be refreshed: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
       }
     }
 

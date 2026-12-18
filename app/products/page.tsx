@@ -2,11 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { supabase } from "../../lib/supabase";
 import {
   getCachedBrands,
   getCachedCategories,
   getCachedCategoryThumbs,
+  getCachedCatalogCount,
+  getCachedProductQuery,
   getCachedSettings,
 } from "../../lib/catalogCache";
 import {
@@ -148,76 +149,73 @@ export default async function ProductsPage({
       ? Math.max(1, Number(params.page))
       : 1;
   const start = (requestedPage - 1) * pageSize;
-  const nowIso = new Date().toISOString();
+  const saleCutoff = new Date();
+  saleCutoff.setUTCSeconds(0, 0);
+  const nowIso = saleCutoff.toISOString();
   const hasFilters = Boolean(q || brand || category || view);
   const shouldPrioritizeBestSellers = !hasFilters;
-  const bestSellerNames = [...new Set(bestSellerSpecs.map(({ name }) => name))];
-  const bestSellerBrands = [
-    ...new Set(bestSellerSpecs.map(({ brand }) => brand)),
-  ];
 
   const searchClauses = buildCandidateOrClauses(q);
 
-  const buildProductsQuery = (
+  const buildProductsQuery = async (
     cols: string,
     options?: {
-      usePaginationRange?: boolean;
       head?: boolean;
       rangeStart?: number;
       rangeEnd?: number;
       excludeIds?: (number | string)[];
     },
   ) => {
-    const usePaginationRange = options?.usePaginationRange ?? true;
-    const head = options?.head ?? false;
-    let query = supabase
-      .from("products")
-      .select(cols, { count: "exact", head })
-      .is("deleted_at", null);
-    if (!head) {
-      query =
-        view === "new"
-          ? query.order("created_at", { ascending: false })
-          : query.order("name");
-    }
-    if (view === "sale") {
-      query = query
-        .not("sale_price", "is", null)
-        .gt("sale_ends_at", nowIso);
-    }
-    if (searchClauses.length > 0) {
-      query = query.or(searchClauses.join(","));
-    }
-    if (brand) query = query.eq("brand", brand);
-    if (category) query = query.eq("category", category);
-    if (options?.excludeIds?.length) {
-      const ids = options.excludeIds
-        .map((id) =>
-          typeof id === "number"
-            ? String(id)
-            : `"${id.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`,
-        )
-        .join(",");
-      query = query.not("id", "in", `(${ids})`);
-    }
-    if (head) return query;
-    if (q.trim()) {
-      return query.limit(240);
-    }
     const rangeStart = options?.rangeStart ?? start;
     const rangeEnd = options?.rangeEnd ?? rangeStart + pageSize - 1;
-    return usePaginationRange
-      ? query.range(rangeStart, rangeEnd)
-      : query;
+    const queryText = q.trim() || undefined;
+    const saleNowIso = view === "sale" ? nowIso : undefined;
+    const countOptions = {
+      query: queryText,
+      brand,
+      category,
+      view,
+      nowIso: saleNowIso,
+    };
+
+    if (options?.head) {
+      const countResult = await getCachedCatalogCount(countOptions);
+      return { data: null, ...countResult };
+    }
+
+    const [productsResult, countResult] = await Promise.all([
+      getCachedProductQuery({
+        kind: "catalog",
+        columns: cols,
+        query: queryText,
+        brand,
+        category,
+        view,
+        sort: view === "new" ? "created_at" : "name",
+        page: requestedPage,
+        pageSize,
+        offset: rangeStart,
+        limit: queryText ? 240 : rangeEnd - rangeStart + 1,
+        nowIso: saleNowIso,
+        excludeIds: options?.excludeIds,
+      }),
+      queryText
+        ? Promise.resolve({ count: null, error: null })
+        : getCachedCatalogCount(countOptions),
+    ]);
+
+    return {
+      ...productsResult,
+      error: productsResult.error ?? countResult.error,
+      count: countResult.count,
+    };
   };
 
   const buildBestSellerQuery = (cols: string) =>
-    supabase
-      .from("products")
-      .select(cols)
-      .is("deleted_at", null)
-      .in("brand", bestSellerBrands)
-      .in("name", bestSellerNames);
+    getCachedProductQuery({
+      kind: "best-sellers",
+      columns: cols,
+    });
 
   const emptyPoster = Promise.resolve({ data: null, error: null });
   const emptyBestSellers = Promise.resolve({ data: null, error: null });
@@ -242,23 +240,19 @@ export default async function ProductsPage({
     getCachedSettings(),
     hasFilters
       ? emptyPoster
-      : supabase
-          .from("products")
-          .select(posterCols)
-          .is("deleted_at", null)
-          .eq("in_stock", true)
-          .order("created_at", { ascending: false })
-          .limit(12),
+      : getCachedProductQuery({
+          kind: "posters-newest",
+          columns: posterCols,
+          limit: 12,
+        }),
     hasFilters
       ? emptyPoster
-      : supabase
-          .from("products")
-          .select(posterCols)
-          .is("deleted_at", null)
-          .eq("in_stock", true)
-          .not("sale_price", "is", null)
-          .gt("sale_ends_at", nowIso)
-          .limit(40),
+      : getCachedProductQuery({
+          kind: "posters-sale",
+          columns: posterCols,
+          nowIso,
+          limit: 40,
+        }),
   ]);
 
   let {
@@ -291,7 +285,7 @@ export default async function ProductsPage({
   if (isRangeNotSatisfiableError(productsError) && requestedPage > 1) {
     const { count: exactCount, error: countError } = await buildProductsQuery(
       "id",
-      { usePaginationRange: false, head: true },
+      { head: true },
     );
     if (!countError) {
       const lastPage = Math.max(1, Math.ceil((exactCount ?? 0) / pageSize));
@@ -362,20 +356,15 @@ export default async function ProductsPage({
   if (q.trim()) {
     let candidates = products;
     if (candidates.length === 0 && searchClauses.length > 0) {
-      let broadQuery = supabase
-        .from("products")
-        .select(activeCardCols)
-        .is("deleted_at", null)
-        .order("name")
-        .limit(200);
-      if (brand) broadQuery = broadQuery.eq("brand", brand);
-      if (category) broadQuery = broadQuery.eq("category", category);
-      if (view === "sale") {
-        broadQuery = broadQuery
-          .not("sale_price", "is", null)
-          .gt("sale_ends_at", nowIso);
-      }
-      const broadRes = await broadQuery;
+      const broadRes = await getCachedProductQuery({
+        kind: "search-fallback",
+        columns: activeCardCols,
+        brand,
+        category,
+        view,
+        nowIso: view === "sale" ? nowIso : undefined,
+        limit: 200,
+      });
       if (!broadRes.error && broadRes.data) {
         candidates = broadRes.data as unknown as ProductCardData[];
       }
@@ -396,16 +385,8 @@ export default async function ProductsPage({
         ranked.map((r) => r.product.id),
       );
       const top = ranked[0]?.product;
-      let simQuery = supabase
-        .from("products")
-        .select(activeCardCols)
-        .is("deleted_at", null)
-        .order("in_stock", { ascending: false })
-        .order("name")
-        .limit(10);
-
+      const simClauses: string[] = [];
       if (top) {
-        const simClauses: string[] = [];
         if (top.category) {
           simClauses.push(
             `category.eq.${top.category.replace(/[,()]/g, "")}`,
@@ -414,12 +395,14 @@ export default async function ProductsPage({
         if (top.brand) {
           simClauses.push(`brand.eq.${top.brand.replace(/[,()]/g, "")}`);
         }
-        if (simClauses.length > 0) {
-          simQuery = simQuery.or(simClauses.join(","));
-        }
       }
 
-      const simRes = await simQuery;
+      const simRes = await getCachedProductQuery({
+        kind: "similar",
+        columns: activeCardCols,
+        similarClauses: simClauses,
+        limit: 10,
+      });
       if (!simRes.error && simRes.data) {
         similarProducts = (simRes.data as unknown as ProductCardData[])
           .filter((item) => !shownIds.has(item.id))

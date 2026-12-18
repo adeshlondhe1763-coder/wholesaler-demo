@@ -517,7 +517,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
         return;
       }
       clearPendingPhoto();
-      await refreshCatalogFacets().catch(() => {});
+      await refreshCatalogFacets(productId).catch(() => {});
       setSaving(false);
       router.push("/admin/products");
       return;
@@ -567,7 +567,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
     }
 
     clearPendingPhoto();
-    await refreshCatalogFacets().catch(() => {});
+    await refreshCatalogFacets(productId).catch(() => {});
     setOrigImageUrl(finalImageUrl);
     set("image_url", finalImageUrl ?? "");
     setOrig({ sale_price: salePrice, sale_ends_at: saleEnd });
@@ -587,7 +587,7 @@ export default function ProductEditor({ productId }: { productId?: number }) {
       setError(err.message);
       return;
     }
-    await refreshCatalogFacets().catch(() => {});
+    await refreshCatalogFacets(productId).catch(() => {});
     router.push("/admin/products");
   }
 

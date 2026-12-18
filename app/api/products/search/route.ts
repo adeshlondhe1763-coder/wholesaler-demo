@@ -1,48 +1,21 @@
 import { NextResponse } from "next/server";
-import { getCachedSettings } from "../../../../lib/catalogCache";
-import { resolveProductPacks } from "../../../../lib/pricing";
 import {
-  PRODUCT_CARD_COLS,
-  PRODUCT_CARD_COLS_LEGACY,
-  isMissingStockStatusError,
-} from "../../../../lib/productColumns";
+  getCachedProductQuery,
+  getCachedSettings,
+} from "../../../../lib/catalogCache";
 import {
   buildCandidateOrClauses,
   rankSearchMatches,
-  type SearchableProduct,
 } from "../../../../lib/productSearch";
-import { supabase } from "../../../../lib/supabase";
 
-type ApiRow = SearchableProduct & {
-  pack_prices?: unknown;
-  regular_price: number;
-  sale_price: number | null;
-  sale_ends_at: string | null;
-  in_stock: boolean;
-  stock_status?: string | null;
+type ApiRow = {
+  id: number;
+  name: string;
   image_url: string | null;
+  price: number | null;
 };
 
-async function fetchCandidates(
-  clauses: string[],
-  brand: string,
-  category: string,
-  cols: string,
-) {
-  let query = supabase
-    .from("products")
-    .select(cols)
-    .is("deleted_at", null)
-    .order("name")
-    .limit(160);
-
-  if (brand) query = query.eq("brand", brand);
-  if (category) query = query.eq("category", category);
-  if (clauses.length > 0) {
-    query = query.or(clauses.join(","));
-  }
-  return query;
-}
+const SUGGESTION_COLS = "id,name,image_url,price:regular_price";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -63,89 +36,65 @@ export async function GET(request: Request) {
   const showPrices = settings?.show_prices ?? true;
 
   const clauses = buildCandidateOrClauses(q);
-  let cols = PRODUCT_CARD_COLS;
-  let { data, error } = await fetchCandidates(clauses, brand, category, cols);
-
-  if (isMissingStockStatusError(error?.message)) {
-    cols = PRODUCT_CARD_COLS_LEGACY;
-    ({ data, error } = await fetchCandidates(clauses, brand, category, cols));
-  }
+  const { data, error } = await getCachedProductQuery({
+    kind: "search-candidates",
+    columns: SUGGESTION_COLS,
+    query: q,
+    brand,
+    category,
+    limit: 160,
+  });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
   let rows = (data ?? []) as unknown as ApiRow[];
+  let usedBroadFallback = false;
 
   // If the OR clause returned zero rows (for example, heavy misspelling), pull
   // a bounded slice so fuzzy ranking can still suggest similar medicines.
   if (rows.length === 0 && clauses.length > 0) {
-    const fallback = await fetchCandidates([], brand, category, cols);
+    const fallback = await getCachedProductQuery({
+      kind: "search-candidates",
+      columns: SUGGESTION_COLS,
+      brand,
+      category,
+      limit: 160,
+    });
     if (!fallback.error) {
       rows = (fallback.data ?? []) as unknown as ApiRow[];
+      usedBroadFallback = true;
     }
   }
 
-  const ranked = rankSearchMatches(rows, q);
-  const suggestions = ranked.slice(0, 8);
-  const suggestionIds = new Set(suggestions.map((s) => s.product.id));
-
-  let similar: ApiRow[] = [];
-  if (suggestions.length > 0 && suggestions.length < 4) {
-    const top = suggestions[0].product;
-    const similarFilters: string[] = [];
-    if (top.category) {
-      similarFilters.push(`category.eq.${top.category.replace(/[,()]/g, "")}`);
-    }
-    if (top.brand) {
-      similarFilters.push(`brand.eq.${top.brand.replace(/[,()]/g, "")}`);
-    }
-    if (similarFilters.length > 0) {
-      const { data: simRows } = await supabase
-        .from("products")
-        .select(cols)
-        .is("deleted_at", null)
-        .or(similarFilters.join(","))
-        .order("in_stock", { ascending: false })
-        .order("name")
-        .limit(8);
-
-      const candidateSim = (simRows ?? []) as unknown as ApiRow[];
-      similar = candidateSim
-        .filter((item) => !suggestionIds.has(item.id))
-        .slice(0, 4 - suggestions.length);
-    }
-  }
-
-  const serialize = (
-    item: ApiRow,
-    matchKind: "exact" | "partial" | "fuzzy" | "similar",
-  ) => {
-    const resolved = resolveProductPacks(item);
-    const defaultPack = resolved.packs[0];
-    const startingPrice = resolved.hasDistinctPrices
-      ? resolved.minUnitPrice
-      : defaultPack.unitPrice;
-    return {
-      id: item.id,
-      name: item.name,
-      brand: item.brand,
-      category: item.category,
-      potency: item.potency,
-      pack_size: item.pack_size,
-      in_stock: item.in_stock,
-      stock_status: item.stock_status ?? null,
-      image_url: item.image_url,
-      matchKind,
-      hasPriceRange: resolved.hasDistinctPrices,
-      price: showPrices ? startingPrice : null,
-    };
-  };
+  const searchableRows = rows.map((row) => ({
+    ...row,
+    brand: null,
+    category: null,
+    potency: null,
+    pack_size: null,
+  }));
+  const ranked = rankSearchMatches(searchableRows, q);
+  const rankedIds = new Set(ranked.map(({ product }) => product.id));
+  const suggestions = [
+    ...ranked.map(({ product }) => product),
+    ...(!usedBroadFallback
+      ? rows.filter((row) => !rankedIds.has(row.id))
+      : []),
+  ]
+    .slice(0, 8)
+    .map(({ id, name, image_url, price }) => ({
+      id,
+      name,
+      image_url,
+      price: showPrices ? price : null,
+    }));
 
   return NextResponse.json({
     query: q,
     showPrices,
-    suggestions: suggestions.map((s) => serialize(s.product, s.matchKind)),
-    similar: similar.map((item) => serialize(item, "similar")),
+    suggestions,
+    similar: [],
   });
 }

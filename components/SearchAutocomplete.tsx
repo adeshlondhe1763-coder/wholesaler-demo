@@ -10,7 +10,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { resolveStockStatus, rupees } from "../lib/pricing";
+import { rupees } from "../lib/pricing";
 import ProductThumb from "./ProductThumb";
 import T from "./T";
 import { pick, useLang } from "./useLang";
@@ -18,15 +18,7 @@ import { pick, useLang } from "./useLang";
 type SearchSuggestion = {
   id: number;
   name: string;
-  brand: string | null;
-  category: string | null;
-  potency: string | null;
-  pack_size: string | null;
-  in_stock: boolean;
-  stock_status: string | null;
   image_url: string | null;
-  matchKind: "exact" | "partial" | "fuzzy" | "similar";
-  hasPriceRange?: boolean;
   price: number | null;
 };
 
@@ -66,7 +58,14 @@ export default function SearchAutocomplete({
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [result, setResult] = useState<SearchApiResponse | null>(null);
+  const [result, setResult] = useState<{
+    key: string;
+    response: SearchApiResponse;
+  } | null>(null);
+  const trimmed = value.trim();
+  const requestKey = JSON.stringify([trimmed, brand, category]);
+  const currentResult =
+    result?.key === requestKey ? result.response : null;
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -77,6 +76,8 @@ export default function SearchAutocomplete({
         !containerRef.current.contains(e.target as Node)
       ) {
         setOpen(false);
+        setLoading(false);
+        setResult(null);
       }
     }
     document.addEventListener("mousedown", handlePointerDown);
@@ -84,11 +85,11 @@ export default function SearchAutocomplete({
   }, []);
 
   useEffect(() => {
-    const trimmed = value.trim();
-    if (!open || trimmed.length === 0) return;
+    if (!open || trimmed.length < 2) return;
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
+      if (controller.signal.aborted) return;
       setLoading(true);
       try {
         const params = new URLSearchParams({ q: trimmed });
@@ -97,32 +98,42 @@ export default function SearchAutocomplete({
         const res = await fetch(`/api/products/search?${params.toString()}`, {
           signal: controller.signal,
         });
-        if (!res.ok) return;
+        if (!res.ok || controller.signal.aborted) return;
         const json = (await res.json()) as SearchApiResponse;
-        setResult(json);
-        setActiveIndex(-1);
+        if (controller.signal.aborted) return;
+        const suggestions = json.suggestions.slice(0, 8);
+        const similar = json.similar.slice(0, Math.max(0, 8 - suggestions.length));
+        setResult({
+          key: requestKey,
+          response: { ...json, suggestions, similar },
+        });
       } catch (err) {
-        if ((err as { name?: string })?.name !== "AbortError") {
+        if (
+          !controller.signal.aborted &&
+          (err as { name?: string })?.name !== "AbortError"
+        ) {
           setResult(null);
         }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
-    }, 160);
+    }, 300);
 
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [value, open, brand, category]);
+  }, [trimmed, open, brand, category, requestKey]);
 
   const combinedItems = useMemo(() => {
-    if (!result) return [];
-    return [...result.suggestions, ...result.similar];
-  }, [result]);
+    if (!currentResult) return [];
+    return [...currentResult.suggestions, ...currentResult.similar];
+  }, [currentResult]);
 
   function closeMenu() {
     setOpen(false);
+    setLoading(false);
+    setResult(null);
     setActiveIndex(-1);
   }
 
@@ -162,13 +173,10 @@ export default function SearchAutocomplete({
     }
   }
 
-  const trimmed = value.trim();
-  const showDropdown = open && trimmed.length >= 1;
+  const showDropdown = open && trimmed.length >= 2;
 
   const renderItem = (item: SearchSuggestion, index: number) => {
     const isActive = index === activeIndex;
-    const stock = resolveStockStatus(item.in_stock, item.stock_status);
-    const metaParts = [item.brand, item.pack_size].filter(Boolean);
 
     return (
       <Link
@@ -185,8 +193,7 @@ export default function SearchAutocomplete({
       >
         <ProductThumb
           name={item.name}
-          brand={item.brand}
-          category={item.category}
+          category={null}
           potency={null}
           imageUrl={item.image_url}
           size={44}
@@ -200,40 +207,15 @@ export default function SearchAutocomplete({
             <span className="truncate text-sm font-medium text-stone-900">
               {item.name}
             </span>
-            {item.matchKind === "fuzzy" && (
-              <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
-                <T en="Similar" mr="जुळणारे" />
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-2 text-xs text-stone-500">
-            {metaParts.length > 0 && (
-              <span className="truncate">{metaParts.join(" · ")}</span>
-            )}
-            {stock === "out_of_stock" && (
-              <span className="font-medium text-rose-600">
-                <T en="Out of stock" mr="संपले आहे" />
-              </span>
-            )}
-            {stock === "low_stock" && (
-              <span className="font-medium text-amber-700">
-                <T en="Low stock" mr="मर्यादित साठा" />
-              </span>
-            )}
           </div>
         </div>
 
         <div className="shrink-0 text-right">
-          {result?.showPrices && item.price !== null && item.price > 0 ? (
+          {currentResult?.showPrices &&
+          item.price !== null &&
+          item.price > 0 ? (
             <span className="text-sm font-semibold text-brand-800">
-              {item.hasPriceRange ? (
-                <T
-                  en={`From ${rupees(item.price)}`}
-                  mr={`${rupees(item.price)} पासून`}
-                />
-              ) : (
-                rupees(item.price)
-              )}
+              {rupees(item.price)}
             </span>
           ) : (
             <span className="text-xs font-medium text-brand-700">
@@ -271,15 +253,17 @@ export default function SearchAutocomplete({
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
-            if (e.target.value.trim().length > 0) {
+            setResult(null);
+            setActiveIndex(-1);
+            setLoading(false);
+            if (e.target.value.trim().length >= 2) {
               setOpen(true);
             } else {
               setOpen(false);
-              setResult(null);
             }
           }}
           onFocus={() => {
-            if (value.trim().length > 0) setOpen(true);
+            if (value.trim().length >= 2) setOpen(true);
           }}
           onKeyDown={handleKeyDown}
           className={
@@ -319,31 +303,36 @@ export default function SearchAutocomplete({
           role="listbox"
           className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-stone-200 bg-white text-stone-900 shadow-xl"
         >
-          {loading && !result ? (
+          {loading && !currentResult ? (
             <div className="px-4 py-3 text-xs text-stone-500">
               <T en="Searching medicines..." mr="औषधे शोधत आहोत..." />
             </div>
-          ) : result &&
-            result.suggestions.length === 0 &&
-            result.similar.length === 0 ? (
+          ) : currentResult &&
+            currentResult.suggestions.length === 0 &&
+            currentResult.similar.length === 0 ? (
             <div className="px-4 py-3 text-xs text-stone-600">
               <T
                 en={`No direct matches for "${trimmed}". Press Enter to search or check spelling.`}
                 mr={`"${trimmed}" साठी थेट परिणाम सापडले नाहीत. शोधण्यासाठी Enter दाबा.`}
               />
             </div>
-          ) : result ? (
+          ) : currentResult ? (
             <div className="max-h-96 divide-y divide-stone-100 overflow-y-auto">
-              {result.suggestions.map((item, idx) => renderItem(item, idx))}
+              {currentResult.suggestions.map((item, idx) =>
+                renderItem(item, idx),
+              )}
 
-              {result.similar.length > 0 && (
+              {currentResult.similar.length > 0 && (
                 <div>
                   <div className="bg-stone-50 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                     <T en="Similar medicines" mr="संबंधित औषधे" />
                   </div>
                   <div className="divide-y divide-stone-100">
-                    {result.similar.map((item, idx) =>
-                      renderItem(item, result.suggestions.length + idx),
+                    {currentResult.similar.map((item, idx) =>
+                      renderItem(
+                        item,
+                        currentResult.suggestions.length + idx,
+                      ),
                     )}
                   </div>
                 </div>

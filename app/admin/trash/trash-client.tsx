@@ -87,7 +87,7 @@ export default function TrashAdmin() {
     }
     if (err) setError(err.message);
     else {
-      await refreshCatalogFacets().catch(() => {});
+      await refreshCatalogFacets(r.id).catch(() => {});
       load();
     }
   }
@@ -114,7 +114,7 @@ export default function TrashAdmin() {
     }
     if (err) setError(err.message);
     else {
-      await refreshCatalogFacets().catch(() => {});
+      await refreshCatalogFacets(target.id).catch(() => {});
       load();
     }
   }

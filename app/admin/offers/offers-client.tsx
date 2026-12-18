@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
+import { refreshCatalogFacets } from "../../../lib/revalidate";
 import Confirm from "../../../components/admin/Confirm";
 import {
   Alert,
@@ -189,6 +190,12 @@ export default function OffersAdmin() {
       );
       return;
     }
+    try {
+      await refreshCatalogFacets();
+    } catch {
+      setError("Offer was applied, but the cached catalog could not be refreshed.");
+      return;
+    }
     setSuccess(`“${name.trim()}” is live on ${data} products.`);
     setName("");
     setPercent("");
@@ -211,6 +218,12 @@ export default function OffersAdmin() {
           ? "No priced products match that selection. Add a regular price (> ₹0) in Products before starting a discount offer."
           : err.message,
       );
+      return;
+    }
+    try {
+      await refreshCatalogFacets();
+    } catch {
+      setError("Offer ended, but the cached catalog could not be refreshed.");
       return;
     }
     setSuccess(
