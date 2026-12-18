@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import type { ReactNode } from "react";
+import type { Metadata } from "next";
 import { supabase } from "../../lib/supabase";
 import {
   getCachedBrands,
   getCachedCategories,
+  getCachedCategoryThumbs,
   getCachedSettings,
 } from "../../lib/catalogCache";
 import {
@@ -14,6 +15,9 @@ import {
   isMissingStockStatusError,
   isRangeNotSatisfiableError,
 } from "../../lib/productColumns";
+import { bestSellerSpecs } from "../../lib/bestSellerProducts";
+import { FREE_DELIVERY_THRESHOLD } from "../../lib/shop";
+import { rupees } from "../../lib/pricing";
 import {
   buildCandidateOrClauses,
   rankSearchMatches,
@@ -25,12 +29,26 @@ import ProductsPoster, {
   type PosterItem,
 } from "../../components/ProductsPoster";
 import ProductFilters from "../../components/ProductFilters";
+import CategoryCircles from "../../components/CategoryCircles";
+import PromoTicker from "../../components/PromoTicker";
 import WhatsAppAsk from "../../components/WhatsAppAsk";
 import CategoryLabel from "../../components/CategoryLabel";
 import T from "../../components/T";
 
 export const instant = false;
-export const metadata = { title: "Our medicines" };
+export const metadata: Metadata = {
+  title: "Homoeopathic medicines",
+  description:
+    "Browse homoeopathic medicines for families, doctors and medical retailers. Explore products by brand and category, then order on WhatsApp.",
+  alternates: { canonical: "/products" },
+  openGraph: {
+    title: "Homoeopathic medicines",
+    description:
+      "Browse homoeopathic medicines for families, doctors and medical retailers. Explore products by brand and category, then order on WhatsApp.",
+    url: "/products",
+    type: "website",
+  },
+};
 
 const pageSize = 24;
 const posterCols =
@@ -42,7 +60,7 @@ type Filters = { q: string; brand: string; category: string; view: string };
 const categoryInfo: Record<string, { dot: string; en: string; mr: string }> = {
   Dilutions: {
     dot: "bg-blue-500",
-    en: "Liquid homeopathic preparations available in standard bottle pack sizes.",
+    en: "Liquid homoeopathic preparations available in standard bottle pack sizes.",
     mr: "प्रमाणित बाटलीच्या पॅक आकारात उपलब्ध द्रव होमिओपॅथिक औषधे.",
   },
   "Mother Tinctures": {
@@ -57,7 +75,7 @@ const categoryInfo: Record<string, { dot: string; en: string; mr: string }> = {
   },
   Tablets: {
     dot: "bg-sky-600",
-    en: "Compound homeopathic tablets formulated for specific everyday relief.",
+    en: "Compound homoeopathic tablets formulated for specific everyday relief.",
     mr: "विशिष्ट तक्रारींवर उपयुक्त होमिओपॅथिक गोळ्या.",
   },
   "Ointments & Oils": {
@@ -113,32 +131,6 @@ function buildHref(f: Filters, page = 1) {
   return s ? `/products?${s}` : "/products";
 }
 
-function Chip({
-  href,
-  active,
-  dot,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  dot?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${
-        active
-          ? "border-brand-700 bg-brand-700 text-white"
-          : "border-stone-300 bg-white text-stone-700 hover:border-brand-600 hover:text-brand-700"
-      }`}
-    >
-      {dot && <span className={`size-2.5 rounded-full ${dot}`} />}
-      {children}
-    </Link>
-  );
-}
-
 export default async function ProductsPage({
   searchParams,
 }: {
@@ -158,12 +150,23 @@ export default async function ProductsPage({
   const start = (requestedPage - 1) * pageSize;
   const nowIso = new Date().toISOString();
   const hasFilters = Boolean(q || brand || category || view);
+  const shouldPrioritizeBestSellers = !hasFilters;
+  const bestSellerNames = [...new Set(bestSellerSpecs.map(({ name }) => name))];
+  const bestSellerBrands = [
+    ...new Set(bestSellerSpecs.map(({ brand }) => brand)),
+  ];
 
   const searchClauses = buildCandidateOrClauses(q);
 
   const buildProductsQuery = (
     cols: string,
-    options?: { usePaginationRange?: boolean; head?: boolean },
+    options?: {
+      usePaginationRange?: boolean;
+      head?: boolean;
+      rangeStart?: number;
+      rangeEnd?: number;
+      excludeIds?: (number | string)[];
+    },
   ) => {
     const usePaginationRange = options?.usePaginationRange ?? true;
     const head = options?.head ?? false;
@@ -187,26 +190,53 @@ export default async function ProductsPage({
     }
     if (brand) query = query.eq("brand", brand);
     if (category) query = query.eq("category", category);
+    if (options?.excludeIds?.length) {
+      const ids = options.excludeIds
+        .map((id) =>
+          typeof id === "number"
+            ? String(id)
+            : `"${id.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`,
+        )
+        .join(",");
+      query = query.not("id", "in", `(${ids})`);
+    }
     if (head) return query;
     if (q.trim()) {
       return query.limit(240);
     }
+    const rangeStart = options?.rangeStart ?? start;
+    const rangeEnd = options?.rangeEnd ?? rangeStart + pageSize - 1;
     return usePaginationRange
-      ? query.range(start, start + pageSize - 1)
+      ? query.range(rangeStart, rangeEnd)
       : query;
   };
 
+  const buildBestSellerQuery = (cols: string) =>
+    supabase
+      .from("products")
+      .select(cols)
+      .is("deleted_at", null)
+      .in("brand", bestSellerBrands)
+      .in("name", bestSellerNames);
+
   const emptyPoster = Promise.resolve({ data: null, error: null });
+  const emptyBestSellers = Promise.resolve({ data: null, error: null });
 
   const [
     initialProductsRes,
+    initialBestSellerRes,
     brands,
     categories,
     settings,
     { data: newestRows, error: newestError },
     { data: saleRows, error: saleError },
   ] = await Promise.all([
-    buildProductsQuery(PRODUCT_CARD_COLS),
+    buildProductsQuery(PRODUCT_CARD_COLS, {
+      head: shouldPrioritizeBestSellers,
+    }),
+    shouldPrioritizeBestSellers
+      ? buildBestSellerQuery(PRODUCT_CARD_COLS)
+      : emptyBestSellers,
     getCachedBrands(),
     getCachedCategories(),
     getCachedSettings(),
@@ -236,15 +266,26 @@ export default async function ProductsPage({
     error: productsError,
     count,
   } = initialProductsRes;
+  let bestSellerRes = initialBestSellerRes;
+  const categoryThumbs = await getCachedCategoryThumbs(categories);
 
   let activeCardCols = PRODUCT_CARD_COLS;
-  if (isMissingStockStatusError(productsError?.message)) {
+  if (
+    isMissingStockStatusError(productsError?.message) ||
+    (shouldPrioritizeBestSellers &&
+      isMissingStockStatusError(bestSellerRes.error?.message))
+  ) {
     activeCardCols = PRODUCT_CARD_COLS_LEGACY;
-    ({
-      data: rawProducts,
-      error: productsError,
-      count,
-    } = await buildProductsQuery(activeCardCols));
+    const [fallbackProductsRes, fallbackBestSellerRes] = await Promise.all([
+      buildProductsQuery(activeCardCols, {
+        head: shouldPrioritizeBestSellers,
+      }),
+      shouldPrioritizeBestSellers
+        ? buildBestSellerQuery(activeCardCols)
+        : emptyBestSellers,
+    ]);
+    ({ data: rawProducts, error: productsError, count } = fallbackProductsRes);
+    bestSellerRes = fallbackBestSellerRes;
   }
 
   if (isRangeNotSatisfiableError(productsError) && requestedPage > 1) {
@@ -261,10 +302,62 @@ export default async function ProductsPage({
 
   if (productsError)
     throw new Error(`Unable to load products: ${productsError.message}`);
+  if (shouldPrioritizeBestSellers && bestSellerRes.error)
+    throw new Error(
+      `Unable to load best-selling products: ${bestSellerRes.error.message}`,
+    );
+
+  if (shouldPrioritizeBestSellers && requestedPage > 1) {
+    const lastPage = Math.max(1, Math.ceil((count ?? 0) / pageSize));
+    if (requestedPage > lastPage) {
+      redirect(buildHref({ q, brand, category, view }, lastPage));
+    }
+  }
 
   let products = (rawProducts ?? []) as unknown as ProductCardData[];
   let total = count ?? 0;
   let similarProducts: ProductCardData[] = [];
+
+  if (shouldPrioritizeBestSellers) {
+    const bestSellerRows = (bestSellerRes.data ??
+      []) as unknown as ProductCardData[];
+    const bestSellerByKey = new Map(
+      bestSellerRows.map((product) => [
+        `${product.brand}\u0000${product.name}`,
+        product,
+      ]),
+    );
+    const matchedBestSellers = bestSellerSpecs
+      .map(({ brand, name }) =>
+        bestSellerByKey.get(`${brand}\u0000${name}`),
+      )
+      .filter((product): product is ProductCardData => Boolean(product));
+    const orderedBestSellers = [
+      ...matchedBestSellers.filter((product) => product.brand === "New Life"),
+      ...matchedBestSellers.filter((product) => product.brand === "SBL"),
+    ];
+    const bestSellerIds = orderedBestSellers.map((product) => product.id);
+    const pageBestSellers = orderedBestSellers.slice(start, start + pageSize);
+    const regularCount = pageSize - pageBestSellers.length;
+    const regularStart = Math.max(0, start - orderedBestSellers.length);
+    let regularProducts: ProductCardData[] = [];
+
+    if (regularCount > 0) {
+      const { data: regularRows, error: regularError } =
+        await buildProductsQuery(activeCardCols, {
+          rangeStart: regularStart,
+          rangeEnd: regularStart + regularCount - 1,
+          excludeIds: bestSellerIds,
+        });
+      if (regularError)
+        throw new Error(
+          `Unable to load remaining products: ${regularError.message}`,
+        );
+      regularProducts = (regularRows ?? []) as unknown as ProductCardData[];
+    }
+
+    products = [...pageBestSellers, ...regularProducts];
+  }
 
   if (q.trim()) {
     let candidates = products;
@@ -373,20 +466,18 @@ export default async function ProductsPage({
   const pill =
     "flex size-10 items-center justify-center rounded-full border text-sm font-medium";
 
+  const categoryHrefs = Object.fromEntries(
+    categories.map((c) => [c, buildHref({ ...filters, category: c })]),
+  );
+
   return (
     <main className="mx-auto flex w-full max-w-360 flex-col gap-6 px-4 py-6 sm:px-6">
-      {settings.sale_banner_on && settings.sale_banner?.trim() && (
-        <div className="rounded-xl bg-amber-100 px-4 py-3 text-center text-sm font-medium text-amber-900">
-          {settings.sale_banner}
-        </div>
-      )}
-
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">
           <T en="The full range" mr="संपूर्ण संग्रह" />
         </p>
         <h1 className="mt-1 font-display text-3xl font-semibold text-stone-900 sm:text-4xl">
-          <T en="Our medicines" mr="आमची औषधे" />
+          <T en="Homoeopathic medicines" mr="होमिओपॅथिक औषधे" />
         </h1>
       </header>
 
@@ -394,25 +485,41 @@ export default async function ProductsPage({
         <ProductsPoster newest={newest} sale={saleTop} maxOff={maxOff} />
       )}
 
-      <section aria-label="Find medicines">
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          <Chip
-            href={buildHref({ ...filters, category: "" })}
-            active={!category}
-          >
-            <T en="All medicines" mr="सर्व औषधे" />
-          </Chip>
-          {categories.map((c) => (
-            <Chip
-              key={c}
-              href={buildHref({ ...filters, category: c })}
-              active={category === c}
-              dot={categoryInfo[c]?.dot}
-            >
-              <CategoryLabel name={c} />
-            </Chip>
-          ))}
-        </div>
+      <PromoTicker
+        maxOff={settings.show_prices ? maxOff : 0}
+        saleBanner={settings.sale_banner}
+        saleBannerOn={settings.sale_banner_on}
+      />
+      <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-center text-sm font-semibold text-emerald-900">
+        <svg
+          aria-hidden="true"
+          className="size-5 shrink-0 text-emerald-700"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="1.8"
+          viewBox="0 0 24 24"
+        >
+          <path d="M3 7h11v10H3zM14 10h4l3 3v4h-7" />
+          <circle cx="7.5" cy="18" r="1.5" />
+          <circle cx="17.5" cy="18" r="1.5" />
+        </svg>
+        <T
+          en={`Free delivery on orders above ${rupees(FREE_DELIVERY_THRESHOLD)}`}
+          mr={`${rupees(FREE_DELIVERY_THRESHOLD)} पेक्षा जास्त ऑर्डरवर मोफत डिलिव्हरी`}
+        />
+      </div>
+
+      <section aria-label="Find medicines" className="flex flex-col gap-4">
+        <CategoryCircles
+          categories={categories}
+          thumbs={categoryThumbs}
+          activeCategory={category}
+          showAllCircle
+          allHref={buildHref({ ...filters, category: "" })}
+          categoryHrefs={categoryHrefs}
+        />
 
         {vInfo && (
           <div className={`mt-4 rounded-2xl border p-4 ${vInfo.box}`}>

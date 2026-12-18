@@ -15,6 +15,7 @@ import IntroSplash from "../components/IntroSplash";
 import NavProgress from "../components/NavProgress";
 import HideOnAdmin from "../components/HideOnAdmin";
 import { shop } from "../lib/shop";
+import { getSiteUrl } from "../lib/siteUrl";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -39,24 +40,51 @@ const notoSerifDeva = Noto_Serif_Devanagari({
   preload: false,
 });
 
-function resolveSiteUrl(): URL {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!raw) return new URL("http://localhost:3000");
-  try {
-    return new URL(raw);
-  } catch {
-    return new URL("http://localhost:3000");
-  }
-}
+const siteUrl = getSiteUrl();
+const localBusinessJsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "Pharmacy",
+  "@id": `${siteUrl.origin}/#pharmacy`,
+  name: shop.name,
+  description: shop.tagline,
+  url: siteUrl.origin,
+  telephone: shop.phoneTel,
+  image: new URL("/brand/og-image.png", siteUrl).toString(),
+  logo: new URL(shop.logo, siteUrl).toString(),
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Venegaon, Solapur",
+    addressRegion: "Maharashtra",
+    addressCountry: "IN",
+  },
+  openingHoursSpecification: [
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: [
+        "https://schema.org/Monday",
+        "https://schema.org/Tuesday",
+        "https://schema.org/Wednesday",
+        "https://schema.org/Thursday",
+        "https://schema.org/Friday",
+        "https://schema.org/Saturday",
+        "https://schema.org/Sunday",
+      ],
+      opens: "09:00",
+      closes: "21:00",
+    },
+  ],
+  hasMap: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.mapQuery)}`,
+}).replace(/</g, "\\u003c");
 
 export const metadata: Metadata = {
-  metadataBase: resolveSiteUrl(),
+  metadataBase: siteUrl,
+  alternates: { canonical: "/" },
   title: {
-    default: `${shop.name} | Homeopathic medicines`,
+    default: `${shop.name} | Homoeopathic medicines`,
     template: `%s | ${shop.name}`,
   },
   description:
-    "Homeopathic medicines for doctors, medical retailers and families. Browse our range and order on WhatsApp.",
+    "Browse homoeopathic medicines from SBL, Bakson, Adven, Dr. Reckeweg, New Life and Wheezal. Retail and wholesale orders from Suman Homoeo Pharmacy in Venegaon, Solapur.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -69,11 +97,12 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: `${shop.name} | Homeopathic medicines`,
+    title: `${shop.name} | Homoeopathic medicines`,
     description:
-      "Homeopathic medicines for doctors, medical retailers and families. Browse our range and order on WhatsApp.",
+      "Browse homoeopathic medicines from SBL, Bakson, Adven, Dr. Reckeweg, New Life and Wheezal. Retail and wholesale orders from Suman Homoeo Pharmacy in Venegaon, Solapur.",
     siteName: shop.name,
     type: "website",
+    url: siteUrl.origin,
     images: [
       {
         url: "/brand/og-image.png",
@@ -85,9 +114,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${shop.name} | Homeopathic medicines`,
+    title: `${shop.name} | Homoeopathic medicines`,
     description:
-      "Homeopathic medicines for doctors, medical retailers and families. Browse our range and order on WhatsApp.",
+      "Homoeopathic medicines for doctors, medical retailers and families. Browse our range and order on WhatsApp.",
     images: ["/brand/og-image.png"],
   },
 };
@@ -109,6 +138,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: initScript }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: localBusinessJsonLd }}
+        />
       </head>
       <body className="min-h-full flex flex-col">
         <Suspense fallback={null}>

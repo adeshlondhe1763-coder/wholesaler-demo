@@ -5,14 +5,14 @@ import { useState } from "react";
 // Map normalized brand names to logo files in public/brands/.
 // Replace any SVG with an official .png/.webp/.svg file and update its path here.
 const brandLogos: Record<string, string> = {
-  adven: "/brands/adven.svg",
-  bakson: "/brands/bakson.svg",
-  "dr-reckeweg": "/brands/dr-reckeweg.svg",
-  "dr-reckeweg-co-gmbh": "/brands/dr-reckeweg.svg",
-  newlife: "/brands/newlife.svg",
-  "new-life": "/brands/newlife.svg",
-  sbl: "/brands/sbl.svg",
-  wheezal: "/brands/wheezal.svg",
+  adven: "/brands/adven.png",
+  bakson: "/brands/bakson.png",
+  "dr-reckeweg": "/brands/dr-reckeweg.png",
+  "dr-reckeweg-co-gmbh": "/brands/dr-reckeweg.png",
+  newlife: "/brands/newlife.png",
+  "new-life": "/brands/newlife.png",
+  sbl: "/brands/sbl.png",
+  wheezal: "/brands/wheezal.png",
 };
 
 function normalizeBrandSlug(brand: string): string {
@@ -34,14 +34,14 @@ function brandMonogram(brand: string): string {
 
 export default function BrandLogo({ brand }: { brand: string }) {
   const key = normalizeBrandSlug(brand);
-  const src = brandLogos[key] ?? `/brands/${encodeURIComponent(key)}.svg`;
+  const src = brandLogos[key] ?? `/brands/${encodeURIComponent(key)}.png`;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   if (failedSrc === src) {
     return (
       <span
         aria-label={brand}
-        className="flex h-14 w-36 items-center justify-center gap-2 rounded-xl border border-brand-200/80 bg-brand-50/70 px-2.5 py-1.5 transition group-hover:border-brand-300 group-hover:bg-brand-50"
+        className="flex h-16 w-40 items-center justify-center gap-2 rounded-xl border border-brand-200/80 bg-brand-50/70 px-2.5 py-1.5 transition group-hover:border-brand-300 group-hover:bg-brand-50"
       >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-brand-700 to-accent-700 font-display text-xs font-semibold text-white">
           {brandMonogram(brand)}
@@ -54,15 +54,16 @@ export default function BrandLogo({ brand }: { brand: string }) {
   }
 
   return (
-    <span className="flex h-14 w-36 items-center justify-center">
+    <span className="flex h-16 w-40 items-center justify-center px-1">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={brand}
-        width={144}
-        height={48}
+        width={160}
+        height={56}
+        loading="lazy"
         onError={() => setFailedSrc(src)}
-        className="max-h-12 w-auto max-w-full object-contain transition group-hover:scale-105"
+        className="max-h-14 w-auto max-w-full object-contain transition duration-200 group-hover:scale-105"
       />
     </span>
   );

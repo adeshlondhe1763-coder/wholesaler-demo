@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   buildOrderInsertPayload,
@@ -22,6 +23,7 @@ import {
   resolveStockStatus,
   rupees,
 } from "../lib/pricing";
+import { FREE_DELIVERY_THRESHOLD } from "../lib/shop";
 import { isMissingStockStatusError } from "../lib/productColumns";
 import {
   cartLineKey,
@@ -114,6 +116,7 @@ function QtyControl({
 
 export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   const lang = useLang();
+  const router = useRouter();
   const hydrated = useHydrated();
   const { items: cartItems, setQty, removeItem, clear, updatePrices } =
     useCart();
@@ -131,6 +134,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
   const [submitError, setSubmitError] = useState<ReactNode>(null);
   const [sentOrderWaUrl, setSentOrderWaUrl] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [freeDeliveryNoticeOpen, setFreeDeliveryNoticeOpen] = useState(false);
 
   useEffect(() => {
     if (items.length === 0 || !sentOrderWaUrl) return;
@@ -301,30 +305,40 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
     try {
       const payload = buildOrderInsertPayload({
         items: available,
-        regularTotal,
-        estimatedTotal: total,
-        saved,
-        units,
-        showPrices,
         hasStockIssue,
         lang,
         form,
       });
 
-      const { error } = await supabase.from("orders").insert(payload);
+      const { error } = await supabase.rpc("create_order", {
+        p_order: payload,
+      });
       if (error) {
-        if (
-          error.message.includes("schema cache") ||
-          error.message.includes("does not exist")
+        const errorMessage = error.message.toLowerCase();
+        if (error.code === "PGRST202" || error.message.includes("create_order")) {
+          setSubmitError(
+            <T
+              en="Could not save order: the secure order migration has not been run yet."
+              mr="ऑर्डर सेव्ह होऊ शकली नाही: सुरक्षित ऑर्डर माइग्रेशन चालवलेले नाही."
+            />,
+          );
+        } else if (
+          errorMessage.includes("unavailable") ||
+          errorMessage.includes("pack")
         ) {
           setSubmitError(
             <T
-              en="Could not save order: the orders table migration has not been run yet."
-              mr="ऑर्डर सेव्ह होऊ शकली नाही: orders टेबल तयार केलेले नाही."
+              en="A product or pack in your cart has changed. Please review your cart and try again."
+              mr="तुमच्या कार्टमधील उत्पादन किंवा पॅक बदलला आहे. कृपया कार्ट तपासून पुन्हा प्रयत्न करा."
             />,
           );
         } else {
-          setSubmitError(error.message);
+          setSubmitError(
+            <T
+              en="Could not save your order. Please try again."
+              mr="ऑर्डर सेव्ह होऊ शकली नाही. कृपया पुन्हा प्रयत्न करा."
+            />,
+          );
         }
         setSubmitting(false);
         return;
@@ -352,6 +366,15 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
       );
       setSubmitting(false);
     }
+  }
+
+  function handleSendClick() {
+    if (!canSend) return;
+    if (total < FREE_DELIVERY_THRESHOLD) {
+      setFreeDeliveryNoticeOpen(true);
+      return;
+    }
+    void send();
   }
 
   const fieldCls = (hasErr?: boolean) =>
@@ -791,7 +814,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
                         "pickup",
                         "Pickup from shop",
                         "दुकानातून घेणार",
-                        "Collect directly from Suman Homeo Pharmacy",
+                        "Collect directly from Suman Homoeo Pharmacy",
                         "थेट फार्मसीमधून गोळा करा",
                       ],
                       [
@@ -1165,7 +1188,7 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           <div className="px-4 pb-4">
             <button
               type="button"
-              onClick={send}
+              onClick={handleSendClick}
               disabled={!canSend}
               className="w-full rounded-md bg-[#25D366] px-6 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -1232,6 +1255,33 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           setConfirmClearOpen(false);
           setSentOrderWaUrl(null);
           clear();
+        }}
+      />
+      <ConfirmDialog
+        open={freeDeliveryNoticeOpen}
+        title={
+          <T
+            en={`Free delivery on orders above ${rupees(FREE_DELIVERY_THRESHOLD)}`}
+            mr={`${rupees(FREE_DELIVERY_THRESHOLD)} पेक्षा जास्त ऑर्डरवर मोफत डिलिव्हरी`}
+          />
+        }
+        message={
+          <T
+            en={`Your current total is ${rupees(total)}. Orders below ${rupees(FREE_DELIVERY_THRESHOLD)} don't qualify for free delivery. Continue to WhatsApp to confirm your order, or keep shopping to add more medicines.`}
+            mr={`तुमची सध्याची एकूण रक्कम ${rupees(total)} आहे. ${rupees(FREE_DELIVERY_THRESHOLD)} पेक्षा कमी ऑर्डरवर मोफत डिलिव्हरी मिळणार नाही. ऑर्डर निश्चित करण्यासाठी WhatsApp वर पुढे जा किंवा आणखी औषधे जोडा.`}
+          />
+        }
+        confirmLabel={<T en="Continue to WhatsApp" mr="WhatsApp वर पुढे जा" />}
+        cancelLabel={<T en="Keep shopping" mr="खरेदी सुरू ठेवा" />}
+        confirmStyle="secondary"
+        cancelStyle="primary"
+        onCancel={() => {
+          setFreeDeliveryNoticeOpen(false);
+          router.push("/products");
+        }}
+        onConfirm={() => {
+          setFreeDeliveryNoticeOpen(false);
+          void send();
         }}
       />
     </main>

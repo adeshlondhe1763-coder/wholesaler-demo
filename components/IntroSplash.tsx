@@ -31,13 +31,13 @@ export default function IntroSplash() {
     const t = setTimeout(() => {
       markSeen();
       setGone(true);
-    }, 1650);
+    }, 2000);
     return () => clearTimeout(t);
   }, []);
 
   if (gone || pathname.startsWith("/admin")) return null;
 
-  const subEn = "Homeopathic medicines";
+  const subEn = "Homoeopathic medicines";
   const subMr = "होमिओपॅथिक औषधे";
 
   return (

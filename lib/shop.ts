@@ -1,5 +1,7 @@
+export const FREE_DELIVERY_THRESHOLD = 1000;
+
 export const shop = {
-  shortName: "Suman Homeo", // shown in the header on phones, confirm with him
+  shortName: "Suman Homoeo", // shown in the header on phones, confirm with him
   categories: [
     "Tablets",
     "Drops",
@@ -10,20 +12,18 @@ export const shop = {
     "Dilutions",
     "Mother Tinctures",
   ],
-  name: "Suman Homeo Pharmacy",
-  tagline: "Homeopathic medicines for doctors, medical retailers and families.",
+  name: "Suman Homoeo Pharmacy",
+  tagline: "Homoeopathic medicines for doctors, medical retailers and families.",
   address: "Venegaon, Solapur, Maharashtra",
   phoneDisplay: "+91 8446480580",
   phoneTel: "+918446480580",
   hours: [
-    ["Monday to Saturday", "9:00 am to 8:00 pm"],
-    ["Sunday", "Closed"],
+    ["Monday to Sunday", "9:00 am to 9:00 pm"],
   ] as [string, string][],
   licence: "Drug Licence No. MH-SOL-599563",
-  // The Google Business listing is the source for this: replace with the exact address
-  heroImage: "/hero.jpg", // e.g. "/shop.jpg" after you copy a photo into the public folder
+  // Storefront logo asset in public/brand/
   logo: "/brand/logo-full.png",
-  mapQuery: "Suman Homeo Pharmacy Venegaon Solapur",
+  mapQuery: "Suman Homoeo Pharmacy Venegaon Solapur",
   brands: [
     "Adven",
     "Bakson",

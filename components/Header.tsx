@@ -41,7 +41,7 @@ export default function Header({
         <div className="mx-auto flex max-w-360 items-center justify-between px-4 py-1.5 text-xs sm:px-6">
           <span>
             <T
-              en="Wholesale and retail homeopathic medicines"
+              en="Wholesale and retail homoeopathic medicines"
               mr="होमिओपॅथिक औषधे: घाऊक व किरकोळ"
             />
           </span>

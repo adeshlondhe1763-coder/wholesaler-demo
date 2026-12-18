@@ -61,6 +61,7 @@ body {
 
 /* Slim page scrollbar. To hide it completely, change this to: html { scrollbar-width: none; } */
 html {
+  overflow-x: clip;
   scrollbar-width: thin;
   scrollbar-color: rgba(4, 120, 87, 0.35) transparent;
 }
@@ -236,7 +237,7 @@ html {
   position: fixed;
   inset: 0;
   z-index: 100;
-  animation: introGone 0s linear 1.6s forwards;
+  animation: introGone 0s linear 2s forwards;
 }
 html[data-seen="1"] .intro {
   display: none;
@@ -353,12 +354,35 @@ html[data-seen="1"] .intro {
 .badge-pop {
   animation: badgePop 0.4s ease;
 }
+@keyframes marqueeScroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 34s linear infinite;
+}
+.marquee-track:hover .animate-marquee,
+.marquee-track:focus-within .animate-marquee {
+  animation-play-state: paused;
+}
 @media (prefers-reduced-motion: reduce) {
   .btn-shine::after {
     display: none;
   }
   .badge-pop {
     animation: none;
+  }
+  .animate-marquee {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
   }
 }
 

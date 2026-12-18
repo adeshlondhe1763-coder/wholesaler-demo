@@ -1,29 +1,26 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { supabase } from "../lib/supabase";
-import { getCachedBrands, getCachedSettings } from "../lib/catalogCache";
 import {
-  PRODUCT_CARD_COLS,
-  PRODUCT_CARD_COLS_LEGACY,
-  isMissingStockStatusError,
-} from "../lib/productColumns";
+  getCachedBrands,
+  getCachedCategories,
+  getCachedCategoryThumbs,
+  getCachedHomeProducts,
+  getCachedSettings,
+} from "../lib/catalogCache";
+import { bestSellerSpecs } from "../lib/bestSellerProducts";
 import { shop } from "../lib/shop";
 import { shopMr } from "../lib/shopMr";
 import { isSaleActive } from "../lib/pricing";
 import ProductCard, { type ProductCardData } from "../components/ProductCard";
 import BrandLogo from "../components/BrandLogo";
 import HeroCarousel from "../components/HeroCarousel";
+import PromoTicker from "../components/PromoTicker";
+import CategoryCircles from "../components/CategoryCircles";
 import ScrollRow from "../components/ScrollRow";
 import SectionHeading from "../components/SectionHeading";
 import Countdown from "../components/Countdown";
 import ContactCta from "../components/ContactCta";
 import T from "../components/T";
-import {
-  ChatIcon,
-  LeafIcon,
-  PackageIcon,
-  ShieldIcon,
-} from "../components/Icons";
 
 export const instant = false;
 
@@ -33,49 +30,29 @@ const rowItem =
 
 export default async function HomePage() {
   await connection();
-  const nowIso = new Date().toISOString();
-  const fetchProducts = async (cols: string) =>
-    Promise.all([
-      supabase
-        .from("products")
-        .select(cols)
-        .is("deleted_at", null)
-        .not("sale_price", "is", null)
-        .gt("sale_ends_at", nowIso)
-        .eq("in_stock", true)
-        .order("sale_ends_at", { ascending: true })
-        .limit(40),
-      supabase
-        .from("products")
-        .select(cols)
-        .is("deleted_at", null)
-        .eq("in_stock", true)
-        .order("created_at", { ascending: false })
-        .limit(12),
+  const saleCutoff = new Date();
+  saleCutoff.setUTCSeconds(0, 0);
+  const [homeProducts, brandListAll, categories, settings] =
+    await Promise.all([
+      getCachedHomeProducts(saleCutoff.toISOString()),
+      getCachedBrands(),
+      getCachedCategories(),
+      getCachedSettings(),
     ]);
-
-  const [initialProducts, brandListAll, settings] = await Promise.all([
-    fetchProducts(PRODUCT_CARD_COLS),
-    getCachedBrands(),
-    getCachedSettings(),
-  ]);
-  let [saleRes, newRes] = initialProducts;
-
-  if (
-    isMissingStockStatusError(saleRes.error?.message) ||
-    isMissingStockStatusError(newRes.error?.message)
-  ) {
-    [saleRes, newRes] = await fetchProducts(PRODUCT_CARD_COLS_LEGACY);
-  }
-
-  if (saleRes.error)
-    throw new Error(`Unable to load sale products: ${saleRes.error.message}`);
-  if (newRes.error)
-    throw new Error(`Unable to load new products: ${newRes.error.message}`);
-
+  const categoryThumbs = await getCachedCategoryThumbs(categories);
   const showPrices = settings.show_prices;
-  const newProducts = (newRes.data ?? []) as unknown as ProductCardData[];
-  const saleProducts = ((saleRes.data ?? []) as unknown as ProductCardData[])
+  const newProducts = homeProducts.newest as ProductCardData[];
+  const bestSellerRows = homeProducts.bestSellers as ProductCardData[];
+  const bestSellerByKey = new Map(
+    bestSellerRows.map((product) => [
+      `${product.brand}\u0000${product.name}`,
+      product,
+    ]),
+  );
+  const bestSellerProducts = bestSellerSpecs
+    .map(({ brand, name }) => bestSellerByKey.get(`${brand}\u0000${name}`))
+    .filter((product): product is ProductCardData => Boolean(product));
+  const saleProducts = (homeProducts.sale as ProductCardData[])
     .filter((p) => isSaleActive(p.sale_price, p.sale_ends_at))
     .slice(0, 12);
 
@@ -96,67 +73,11 @@ export default async function HomePage() {
 
   const showSale = showPrices && saleProducts.length > 0;
   const brandList = brandListAll.length ? brandListAll : shop.brands;
-  const brandLine = `${brandList.join(", ")}.`;
 
-  const heroFeatured = [
-    ...newProducts.filter((p) => Boolean(p.image_url)),
-    ...newProducts.filter((p) => !p.image_url),
-  ].slice(0, 3);
   const heroSale = [
     ...saleProducts.filter((p) => Boolean(p.image_url)),
     ...saleProducts.filter((p) => !p.image_url),
   ].slice(0, 3);
-
-  const trust = [
-    {
-      icon: <PackageIcon />,
-      tint: "bg-amber-100 text-amber-700",
-      title: <T en="Wholesale and retail" mr="घाऊक व किरकोळ" />,
-      text: (
-        <T
-          en="Supplies for doctors, medical retailers and families."
-          mr="डॉक्टर, मेडिकल दुकानदार आणि कुटुंबांसाठी औषधे."
-        />
-      ),
-    },
-    {
-      icon: <ChatIcon />,
-      tint: "bg-brand-100 text-brand-700",
-      title: <T en="Order on WhatsApp" mr="WhatsApp वर ऑर्डर" />,
-      text: (
-        <T
-          en="Send your cart in one tap and confirm in chat."
-          mr="कार्ट एका क्लिकमध्ये पाठवा आणि चॅटमध्ये निश्चित करा."
-        />
-      ),
-    },
-    {
-      icon: <LeafIcon />,
-      tint: "bg-indigo-100 text-indigo-700",
-      title: <T en="Brands we stock" mr="आमच्याकडील कंपन्या" />,
-      text: brandLine,
-    },
-    {
-      icon: <ShieldIcon />,
-      tint: "bg-rose-100 text-rose-700",
-      title: shop.licence.trim() ? (
-        <T en="Licensed pharmacy" mr="परवानाधारक फार्मसी" />
-      ) : (
-        <T
-          en="Supply to doctors and retailers"
-          mr="डॉक्टर आणि मेडिकल दुकानदारांना पुरवठा"
-        />
-      ),
-      text: shop.licence.trim() ? (
-        <T en={shop.licence} mr={shopMr.licence} />
-      ) : (
-        <T
-          en="Reliable wholesale homeopathic supplies."
-          mr="विश्वासार्ह घाऊक होमिओपॅथिक औषध पुरवठा."
-        />
-      ),
-    },
-  ];
 
   return (
     <main className="mx-auto flex w-full max-w-360 flex-col gap-12 px-4 py-6 sm:px-6">
@@ -164,34 +85,49 @@ export default async function HomePage() {
         <T en={shop.name} mr={shopMr.name} />
       </h1>
 
-      {settings.sale_banner_on && settings.sale_banner?.trim() && (
-        <div className="rounded-xl bg-amber-100 px-4 py-3 text-center text-sm font-medium text-amber-900">
-          {settings.sale_banner}
-        </div>
-      )}
+      <div className="flex flex-col gap-4">
+        <HeroCarousel
+          maxOff={showSale ? maxOff : 0}
+          saleProducts={heroSale}
+        />
 
-      <HeroCarousel
-        maxOff={showSale ? maxOff : 0}
-        brands={brandList}
-        featuredProducts={heroFeatured}
-        saleProducts={heroSale}
+        <PromoTicker
+          maxOff={showSale ? maxOff : 0}
+          saleBanner={settings.sale_banner}
+          saleBannerOn={settings.sale_banner_on}
+        />
+      </div>
+
+      <CategoryCircles
+        categories={categories}
+        thumbs={categoryThumbs}
+        viewAllHref="/products"
       />
 
-      <section className="grid gap-5 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
-        {trust.map((t, i) => (
-          <div key={i} className="flex gap-3">
-            <div
-              className={`flex size-11 shrink-0 items-center justify-center rounded-full ${t.tint}`}
-            >
-              {t.icon}
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-stone-900">{t.title}</p>
-              <p className="mt-0.5 text-xs text-stone-600">{t.text}</p>
-            </div>
+      {bestSellerProducts.length > 0 && (
+        <section id="best-sellers" className="scroll-mt-40">
+          <SectionHeading
+            eyebrow={<T en="Customer favourites" mr="ग्राहकांची आवड" />}
+            eyebrowClass="text-brand-700"
+            title={<T en="Best sellers" mr="सर्वाधिक विक्रीची उत्पादने" />}
+            subtitle={
+              <T
+                en="Shop SBL and New Life favourites, add your picks to the cart, and send your order on WhatsApp."
+                mr="SBL आणि New Life मधील आवडीची उत्पादने कार्टमध्ये जोडा आणि WhatsApp वर ऑर्डर पाठवा."
+              />
+            }
+          />
+          <div className="mt-6">
+            <ScrollRow label="best sellers">
+              {bestSellerProducts.map((product) => (
+                <li key={product.id} className={rowItem}>
+                  <ProductCard product={product} showPrices={showPrices} />
+                </li>
+              ))}
+            </ScrollRow>
           </div>
-        ))}
-      </section>
+        </section>
+      )}
 
       {showSale && (
         <section

@@ -53,6 +53,7 @@ const statuses = [
   ["low", "Low stock"],
   ["out", "Out of stock"],
   ["offer", "On offer"],
+  ["no_price", "No price set"],
 ] as const;
 
 function offerActive(r: Row) {
@@ -215,6 +216,7 @@ export default function ProductsAdmin() {
         query = query
           .not("sale_price", "is", null)
           .gt("sale_ends_at", new Date().toISOString());
+      if (status === "no_price") query = query.lte("regular_price", 0);
       if (head) return query;
       const from = (page - 1) * PAGE;
       return query.range(from, from + PAGE - 1);
@@ -416,6 +418,9 @@ export default function ProductsAdmin() {
                     <td className="px-4 py-3">
                       {(() => {
                         const resolved = resolveProductPacks(r);
+                        if (!resolved.packs.some((p) => p.hasPrice)) {
+                          return <Badge tone="amber">No price set</Badge>;
+                        }
                         if (resolved.hasDistinctPrices) {
                           return (
                             <div>
@@ -500,6 +505,7 @@ export default function ProductsAdmin() {
                   onClick={() => {
                     setQInput("");
                     setStatus("all");
+                    setBrand("");
                     setCategory("");
                   }}
                 >

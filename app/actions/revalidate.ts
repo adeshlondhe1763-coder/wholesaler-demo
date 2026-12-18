@@ -9,4 +9,6 @@ export async function revalidateSettingsAction() {
 export async function revalidateCatalogFacetsAction() {
   updateTag("catalog-brands");
   updateTag("catalog-categories");
+  updateTag("catalog-products");
+  updateTag("categories");
 }

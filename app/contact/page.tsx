@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import type { Metadata } from "next";
 import ContactCards from "../../components/ContactCards";
 import ContactForm from "../../components/ContactForm";
 import T from "../../components/T";
@@ -8,7 +9,12 @@ import { shop } from "../../lib/shop";
 import { shopMr } from "../../lib/shopMr";
 
 export const instant = false;
-export const metadata = { title: "Contact us" };
+export const metadata: Metadata = {
+  title: "Contact Suman Homoeo Pharmacy",
+  description:
+    "Contact Suman Homoeo Pharmacy in Venegaon, Solapur for product availability, retail and wholesale enquiries, or directions to our store.",
+  alternates: { canonical: "/contact" },
+};
 
 export default async function ContactPage() {
   await connection();

@@ -10,6 +10,8 @@ type Props = {
   confirmLabel?: ReactNode;
   cancelLabel?: ReactNode;
   tone?: "primary" | "danger";
+  confirmStyle?: "primary" | "secondary";
+  cancelStyle?: "primary" | "secondary";
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -22,6 +24,8 @@ export default function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   tone = "primary",
+  confirmStyle = "primary",
+  cancelStyle = "secondary",
   onConfirm,
   onCancel,
 }: Props) {
@@ -38,6 +42,11 @@ export default function ConfirmDialog({
   }, [open, onCancel]);
 
   if (!open) return null;
+
+  const primaryButton =
+    "rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800";
+  const secondaryButton =
+    "rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50";
 
   return (
     <div
@@ -109,18 +118,20 @@ export default function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            className={cancelStyle === "primary" ? primaryButton : secondaryButton}
           >
             {cancelLabel ?? <T en="Cancel" mr="रद्द करा" />}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold text-white ${
+            className={
               tone === "danger"
-                ? "bg-rose-600 hover:bg-rose-700"
-                : "bg-brand-700 hover:bg-brand-800"
-            }`}
+                ? "rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+                : confirmStyle === "secondary"
+                  ? secondaryButton
+                  : primaryButton
+            }
           >
             {confirmLabel ?? <T en="Confirm" mr="निश्चित करा" />}
           </button>

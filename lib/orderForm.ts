@@ -246,26 +246,11 @@ const OUT_OF_STOCK_LABELS: Record<Exclude<OutOfStockPref, "">, string> = {
 
 export function buildOrderInsertPayload(params: {
   items: CartItem[];
-  regularTotal: number;
-  estimatedTotal: number;
-  saved: number;
-  units: number;
-  showPrices: boolean;
   hasStockIssue: boolean;
   lang: "en" | "mr";
   form: OrderCustomerForm;
 }) {
-  const {
-    items,
-    regularTotal,
-    estimatedTotal,
-    saved,
-    units,
-    showPrices,
-    hasStockIssue,
-    lang,
-    form,
-  } = params;
+  const { items, hasStockIssue, lang, form } = params;
   const isDelivery = form.deliveryMethod === "delivery";
   const showGst =
     form.customerType === "doctor" || form.customerType === "retailer";
@@ -273,20 +258,9 @@ export function buildOrderInsertPayload(params: {
   return {
     items: items.map((it) => ({
       id: it.id,
-      name: it.name,
-      brand: it.brand,
       pack_size: it.packSize,
       qty: it.qty,
-      unit_price: it.unitPrice,
-      regular_price: it.regularPrice,
-      line_total: Math.round(it.unitPrice * it.qty * 100) / 100,
     })),
-    item_count: items.length,
-    unit_count: units,
-    regular_total: regularTotal,
-    estimated_total: estimatedTotal,
-    discount_total: saved,
-    prices_shown: showPrices,
     customer_name: form.name.trim(),
     customer_phone: digitsOnly(form.phone, 10),
     alternate_phone: digitsOnly(form.altPhone, 10) || null,
@@ -303,7 +277,6 @@ export function buildOrderInsertPayload(params: {
       hasStockIssue && form.outOfStockPref ? form.outOfStockPref : null,
     order_note: form.orderNote.trim() || null,
     language: lang,
-    status: "new",
   };
 }
 
@@ -407,7 +380,7 @@ export function buildOrderWhatsAppMessage(params: {
 
   return [
     "🧾 *NEW ORDER ENQUIRY*",
-    "*Suman Homeo Pharmacy*",
+    "*Suman Homoeo Pharmacy*",
     "━━━━━━━━━━━━━━━━━━━━",
     "",
     ...customerLines,

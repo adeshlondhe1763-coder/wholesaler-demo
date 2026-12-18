@@ -205,6 +205,9 @@ export const CATALOG_FIELD_DEFS: {
       "regular_price",
       "regular price",
       "price",
+      "price (rs.)",
+      "price (rs)",
+      "price rs",
       "mrp",
       "rate",
       "selling price",
@@ -540,11 +543,317 @@ function nullableTextEqual(a: string | null, b: string | null): boolean {
   return (a ?? null) === (b ?? null);
 }
 
+export function isPriceListMode(mapping: ColumnMapping): boolean {
+  return Boolean(
+    !mapping.marg_code &&
+      mapping.brand &&
+      mapping.name &&
+      mapping.pack_size &&
+      mapping.regular_price,
+  );
+}
+
+function buildPriceListImportPreview(
+  rows: Record<string, string>[],
+  mapping: ColumnMapping,
+  existingProducts: ExistingCatalogProduct[],
+): CatalogImportPreview {
+  const brandCol = mapping.brand!;
+  const nameCol = mapping.name!;
+  const packCol = mapping.pack_size!;
+  const priceCol = mapping.regular_price!;
+
+  const byBrandName = new Map<string, ExistingCatalogProduct[]>();
+  const deletedBrandName = new Set<string>();
+  for (const p of existingProducts) {
+    const k = `${(p.brand ?? "").trim().toLowerCase()}||${p.name.trim().toLowerCase()}`;
+    if (p.deleted_at !== null) {
+      deletedBrandName.add(k);
+      continue;
+    }
+    const list = byBrandName.get(k) ?? [];
+    list.push(p);
+    byBrandName.set(k, list);
+  }
+
+  type Entry = { rowNumber: number; pack: string; price: number };
+  type Block = { brand: string; name: string; entries: Entry[] };
+
+  const blocks: Block[] = [];
+  const errors: CatalogPreviewErrorRow[] = [];
+  let curBrand = "";
+  let curName = "";
+  let curBlock: Block | null = null;
+
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    const rowNumber = i + 2;
+    const rawBrand = (row[brandCol] ?? "").trim();
+    const rawName = (row[nameCol] ?? "").trim();
+    const rawPack = (row[packCol] ?? "").trim();
+    const rawPrice = (row[priceCol] ?? "").trim();
+
+    if (!rawBrand && !rawName && !rawPack && !rawPrice) continue;
+
+    if (rawBrand !== "" || rawName !== "") {
+      curBrand = rawBrand || curBrand;
+      curName = rawName;
+      curBlock = { brand: curBrand, name: curName, entries: [] };
+      blocks.push(curBlock);
+    }
+
+    if (!curBlock || !curName) {
+      errors.push({
+        rowNumber,
+        marg_code: "",
+        name: rawName,
+        reason: "Missing Brand or Product Name",
+      });
+      continue;
+    }
+
+    const pRes = parsePrice(rawPrice);
+    if (!pRes.ok) {
+      errors.push({
+        rowNumber,
+        marg_code: "",
+        name: `${curBrand ? `${curBrand} · ` : ""}${curName}`,
+        reason: pRes.reason,
+      });
+      continue;
+    }
+
+    curBlock.entries.push({
+      rowNumber,
+      pack: rawPack || "Standard",
+      price: pRes.value,
+    });
+  }
+
+  // Resolve each block to its target product, merging unmerged repeated single-product blocks by productId
+  const entriesByProduct = new Map<
+    number,
+    { product: ExistingCatalogProduct; entries: Entry[] }
+  >();
+
+  for (const blk of blocks) {
+    if (blk.entries.length === 0) continue;
+    const key = `${blk.brand.trim().toLowerCase()}||${blk.name.trim().toLowerCase()}`;
+    const candidates = byBrandName.get(key) ?? [];
+
+    if (candidates.length === 0) {
+      errors.push({
+        rowNumber: blk.entries[0].rowNumber,
+        marg_code: "",
+        name: `${blk.brand} · ${blk.name}`,
+        reason: deletedBrandName.has(key)
+          ? "matches a deleted product"
+          : `No active product matching "${blk.brand} · ${blk.name}"`,
+      });
+      continue;
+    }
+
+    let target: ExistingCatalogProduct | null = null;
+    if (candidates.length === 1) {
+      target = candidates[0];
+    } else if (blk.entries.length > 1) {
+      const wantPacks = new Set(blk.entries.map((e) => e.pack.toLowerCase()));
+      target =
+        candidates.find((c) => {
+          const pp = parsePackPrices(c.pack_prices);
+          return pp.length > 1 && pp.some((p) => wantPacks.has(p.pack.toLowerCase()));
+        }) ??
+        candidates.find((c) => parsePackPrices(c.pack_prices).length > 0) ??
+        null;
+    } else {
+      const targetPack = blk.entries[0].pack.toLowerCase();
+      target =
+        candidates.find((c) => {
+          const pp = parsePackPrices(c.pack_prices);
+          return (
+            pp.length === 0 &&
+            ((c.pack_size ?? "").trim() || "Standard").toLowerCase() === targetPack
+          );
+        }) ??
+        candidates.find((c) =>
+          parsePackPrices(c.pack_prices).some(
+            (p) => p.pack.toLowerCase() === targetPack,
+          ),
+        ) ??
+        null;
+    }
+
+    if (!target) {
+      errors.push({
+        rowNumber: blk.entries[0].rowNumber,
+        marg_code: "",
+        name: `${blk.brand} · ${blk.name}`,
+        reason: `Could not uniquely match pack size "${blk.entries[0].pack}"`,
+      });
+      continue;
+    }
+
+    if (!target.marg_code?.trim()) {
+      errors.push({
+        rowNumber: blk.entries[0].rowNumber,
+        marg_code: "",
+        name: target.name,
+        reason: "Matched product has no marg_code in database",
+      });
+      continue;
+    }
+
+    const bucket = entriesByProduct.get(target.id) ?? {
+      product: target,
+      entries: [],
+    };
+    bucket.entries.push(...blk.entries);
+    entriesByProduct.set(target.id, bucket);
+  }
+
+  const updatedRows: CatalogPreviewUpdatedRow[] = [];
+  let unchangedCount = 0;
+  let anyPackPricesUpdated = false;
+
+  for (const { product, entries } of entriesByProduct.values()) {
+    const code = product.marg_code!.trim();
+    const existingPackPrices = parsePackPrices(product.pack_prices);
+    const oldPrice = Number(product.regular_price);
+    const stockState = resolveStockStatus(
+      product.in_stock,
+      product.stock_status,
+      product.stock_qty,
+    );
+
+    if (existingPackPrices.length === 0 && entries.length === 1) {
+      const nextPrice = entries[0].price;
+      if (nextPrice === oldPrice) {
+        unchangedCount += 1;
+        continue;
+      }
+      const priceChangePct =
+        oldPrice > 0 ? Math.round(((nextPrice - oldPrice) / oldPrice) * 100) : 0;
+      const priceJumpWarning =
+        oldPrice > 0 && Math.abs(nextPrice - oldPrice) / oldPrice > 0.3;
+
+      updatedRows.push({
+        rowNumber: entries[0].rowNumber,
+        productId: product.id,
+        marg_code: code,
+        name: product.name,
+        oldPrice,
+        newPrice: nextPrice,
+        priceChangePct,
+        priceJumpWarning,
+        oldStockStatus: stockState,
+        newStockStatus: stockState,
+        oldStockQty: product.stock_qty,
+        newStockQty: product.stock_qty,
+        changedFields: ["regular_price"],
+        payload: {
+          marg_code: code,
+          regular_price: nextPrice,
+        },
+      });
+      continue;
+    }
+
+    // Multi-pack update: preserve existing pack order & sale_price where matching
+    const nextPackPrices = existingPackPrices.map((p) => ({ ...p }));
+    let unmatchedPack: Entry | null = null;
+
+    if (nextPackPrices.length > 0) {
+      for (const e of entries) {
+        const hit = nextPackPrices.find(
+          (p) => p.pack.trim().toLowerCase() === e.pack.trim().toLowerCase(),
+        );
+        if (!hit) {
+          unmatchedPack = e;
+          break;
+        }
+        hit.price = e.price;
+      }
+    } else {
+      for (const e of entries) {
+        nextPackPrices.push({ pack: e.pack, price: e.price });
+      }
+    }
+
+    if (unmatchedPack) {
+      errors.push({
+        rowNumber: unmatchedPack.rowNumber,
+        marg_code: code,
+        name: product.name,
+        reason: `Pack size "${unmatchedPack.pack}" not found on ${product.name}`,
+      });
+      continue;
+    }
+
+    const positives = nextPackPrices.map((p) => p.price).filter((p) => p > 0);
+    const nextPrice =
+      positives.length > 0 ? Math.min(...positives) : (nextPackPrices[0]?.price ?? 0);
+
+    const changedFields: string[] = [];
+    if (!packPricesEqual(nextPackPrices, existingPackPrices)) {
+      changedFields.push("pack_prices");
+    }
+    if (nextPrice !== oldPrice) {
+      changedFields.push("regular_price");
+    }
+
+    if (changedFields.length === 0) {
+      unchangedCount += 1;
+      continue;
+    }
+
+    anyPackPricesUpdated = true;
+    const priceChangePct =
+      oldPrice > 0 ? Math.round(((nextPrice - oldPrice) / oldPrice) * 100) : 0;
+    const priceJumpWarning =
+      oldPrice > 0 && Math.abs(nextPrice - oldPrice) / oldPrice > 0.3;
+
+    updatedRows.push({
+      rowNumber: entries[0].rowNumber,
+      productId: product.id,
+      marg_code: code,
+      name: product.name,
+      oldPrice,
+      newPrice: nextPrice,
+      priceChangePct,
+      priceJumpWarning,
+      oldStockStatus: stockState,
+      newStockStatus: stockState,
+      oldStockQty: product.stock_qty,
+      newStockQty: product.stock_qty,
+      changedFields,
+      payload: {
+        marg_code: code,
+        regular_price: nextPrice,
+        pack_prices: nextPackPrices,
+      },
+    });
+  }
+
+  return {
+    mappedDbColumns: anyPackPricesUpdated
+      ? ["regular_price", "pack_prices"]
+      : ["regular_price"],
+    newRows: [],
+    updatedRows,
+    unchangedCount,
+    errors,
+    totalRows: rows.length,
+  };
+}
+
 export function buildCatalogImportPreview(
   rows: Record<string, string>[],
   mapping: ColumnMapping,
   existingProducts: ExistingCatalogProduct[],
 ): CatalogImportPreview {
+  if (isPriceListMode(mapping)) {
+    return buildPriceListImportPreview(rows, mapping, existingProducts);
+  }
   const byMargCode = new Map<string, ExistingCatalogProduct>();
   for (const p of existingProducts) {
     const code = p.marg_code?.trim();
@@ -699,11 +1008,13 @@ export function buildCatalogImportPreview(
       }
 
       const nextPackSize =
-        packRes.packPrices.length > 0
-          ? packRes.packSize
-          : mapping.pack_size
+        mapping.pack_size && rawPackSize.trim()
+          ? rawPackSize.trim()
+          : packRes.packPrices.length > 0
             ? packRes.packSize
-            : existing.pack_size;
+            : mapping.pack_size
+              ? packRes.packSize
+              : existing.pack_size;
       const existingPackPrices = parsePackPrices(existing.pack_prices);
       const nextPackPrices =
         mapping.pack_prices || packRes.packPrices.length > 0
@@ -864,7 +1175,7 @@ export function buildCatalogImportPreview(
       const brand = mapping.brand ? (row[mapping.brand] ?? "").trim() || null : null;
       const category = mapping.category ? (row[mapping.category] ?? "").trim() || null : null;
       const potency = mapping.potency ? (row[mapping.potency] ?? "").trim() || null : null;
-      const packSize = packRes.packSize;
+      const packSize = rawPackSize.trim() || packRes.packSize;
       const packPrices = packRes.packPrices;
       const newStockStatus: StockStatus = parsedStockStatus ?? "in_stock";
 

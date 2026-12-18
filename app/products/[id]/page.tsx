@@ -55,6 +55,7 @@ export async function generateMetadata({
     return {
       title: "Product not found",
       description: `This medicine could not be found at ${shop.name}.`,
+      robots: { index: false, follow: false },
     };
   }
 
@@ -69,9 +70,29 @@ export async function generateMetadata({
     .filter(Boolean)
     .join(" ");
 
+  const description = `${details}. Order on WhatsApp from ${shop.name}.`;
+  const canonical = `/products/${product.id}`;
+  const image = product.image_url
+    ? [{ url: product.image_url, alt: title }]
+    : undefined;
+
   return {
     title,
-    description: `${details}. Order on WhatsApp from ${shop.name}.`,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      type: "website",
+      images: image,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: image?.map(({ url }) => url),
+    },
   };
 }
 

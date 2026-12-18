@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  allowedDevOrigins: ["172.21.32.1"],
+  allowedDevOrigins: ["172.21.32.1", "10.116.145.74"],
   ...(supabaseHostname
     ? {
         images: {

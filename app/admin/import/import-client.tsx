@@ -24,6 +24,7 @@ import {
   buildCatalogImportPreview,
   buildImportReportCsv,
   downloadSampleCatalogXlsx,
+  isPriceListMode,
   parseSpreadsheetFile,
   type CatalogTargetField,
   type ColumnMapping,
@@ -536,6 +537,8 @@ export default function ImportProductsAdmin() {
   const actionableCount =
     (preview?.newRows.length ?? 0) + (preview?.updatedRows.length ?? 0);
 
+  const priceListMode = isPriceListMode(mapping);
+
   return (
     <>
       <PageHeader
@@ -743,10 +746,12 @@ export default function ImportProductsAdmin() {
                 uploads. Only mapped columns are updated on existing items.
               </p>
             </div>
-            <Badge tone={mapping.marg_code ? "green" : "red"}>
+            <Badge tone={mapping.marg_code || priceListMode ? "green" : "red"}>
               {mapping.marg_code
                 ? `Matching on: ${mapping.marg_code}`
-                : "Select Marg code column"}
+                : priceListMode
+                  ? "Price list mode: matching Brand + Product Name + Pack Size"
+                  : "Select Marg code column"}
             </Badge>
           </div>
 
