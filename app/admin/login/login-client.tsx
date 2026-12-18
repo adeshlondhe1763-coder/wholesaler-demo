@@ -2,12 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { supabase } from "../../../lib/supabase";
 import { shop } from "../../../lib/shop";
 import { Alert, Icon } from "../../../components/admin/ui";
 
 export default function AdminLogin() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -20,7 +22,7 @@ export default function AdminLogin() {
     setBusy(true);
     setError(null);
     try {
-      const { error: authError } = await supabase.auth.signInWithPassword({
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
@@ -33,7 +35,24 @@ export default function AdminLogin() {
         setBusy(false);
         return;
       }
-      window.location.assign("/admin");
+      const sessionResponse = await fetch("/api/admin/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accessToken: data.session?.access_token,
+        }),
+      });
+      if (!sessionResponse.ok) {
+        await supabase.auth.signOut();
+        setError(
+          sessionResponse.status === 403
+            ? "This account does not have administrator access."
+            : "Could not verify the administrator session. Please try again.",
+        );
+        setBusy(false);
+        return;
+      }
+      router.replace("/admin");
     } catch {
       setError(
         "Could not reach the server. Check your internet connection and try again.",

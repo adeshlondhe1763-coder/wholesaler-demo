@@ -1,7 +1,9 @@
 import BulkImagesAdmin from "./images-client";
+import { requireAdmin } from "../../../lib/adminAuth";
 
 export const instant = false;
 
-export default function BulkImagesAdminPage() {
+export default async function BulkImagesAdminPage() {
+  await requireAdmin();
   return <BulkImagesAdmin />;
 }

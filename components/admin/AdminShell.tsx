@@ -41,8 +41,22 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       if (!cancelled) setState(ok === true ? "ok" : "denied");
     })();
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") window.location.assign("/admin/login");
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") router.replace("/admin/login");
+      if (event === "TOKEN_REFRESHED" && session?.access_token) {
+        queueMicrotask(() => {
+          void fetch("/api/admin/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accessToken: session.access_token }),
+          }).then(
+            (response) => {
+              if (!response.ok) router.replace("/admin/login");
+            },
+            () => router.replace("/admin/login"),
+          );
+        });
+      }
     });
 
     return () => {
@@ -57,8 +71,13 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   async function signOut() {
-    await supabase.auth.signOut();
-    window.location.assign("/admin/login");
+    const response = await fetch("/api/admin/session", { method: "DELETE" });
+    if (!response.ok) {
+      throw new Error("Unable to clear the server admin session.");
+    }
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    router.replace("/admin/login");
   }
 
   if (isLogin) return <>{children}</>;

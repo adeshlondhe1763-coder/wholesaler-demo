@@ -23,13 +23,11 @@ export async function GET(request: Request) {
   const brand = (searchParams.get("brand") ?? "").trim();
   const category = (searchParams.get("category") ?? "").trim();
 
-  if (!q) {
-    return NextResponse.json({
-      query: "",
-      showPrices: true,
-      suggestions: [],
-      similar: [],
-    });
+  if (q.length < 2) {
+    return NextResponse.json(
+      { error: "Search query must contain at least 2 characters." },
+      { status: 400 },
+    );
   }
 
   const settings = await getCachedSettings().catch(() => null);
@@ -91,10 +89,17 @@ export async function GET(request: Request) {
       price: showPrices ? price : null,
     }));
 
-  return NextResponse.json({
-    query: q,
-    showPrices,
-    suggestions,
-    similar: [],
-  });
+  return NextResponse.json(
+    {
+      query: q,
+      showPrices,
+      suggestions,
+      similar: [],
+    },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+      },
+    },
+  );
 }

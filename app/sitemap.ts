@@ -1,14 +1,10 @@
-import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "../lib/siteUrl";
-import { supabase } from "../lib/supabase";
-
-const pageSize = 1000;
+import { getCachedSitemapProductIds } from "../lib/catalogCache";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("catalog-products");
+  await connection();
 
   const siteUrl = getSiteUrl();
   const urls: MetadataRoute.Sitemap = [
@@ -17,26 +13,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: new URL("/contact", siteUrl).toString() },
   ];
 
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase
-      .from("products")
-      .select("id")
-      .is("deleted_at", null)
-      .order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-
-    if (error) {
-      throw new Error(`Unable to build product sitemap: ${error.message}`);
-    }
-
-    const products = data ?? [];
-    for (const product of products) {
-      urls.push({
-        url: new URL(`/products/${product.id}`, siteUrl).toString(),
-      });
-    }
-
-    if (products.length < pageSize) break;
+  const productIds = await getCachedSitemapProductIds();
+  for (const id of productIds) {
+    urls.push({ url: new URL(`/products/${id}`, siteUrl).toString() });
   }
 
   return urls;

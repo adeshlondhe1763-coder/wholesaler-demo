@@ -420,3 +420,31 @@ export async function getCachedCatalogCount(
       : null,
   };
 }
+
+export async function getCachedSitemapProductIds(): Promise<number[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("catalog-products");
+
+  const pageSize = 1000;
+  const ids: number[] = [];
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id")
+      .is("deleted_at", null)
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+
+    if (error) {
+      throw new Error(`Unable to build product sitemap: ${error.message}`);
+    }
+
+    const page = data ?? [];
+    ids.push(...page.map(({ id }) => Number(id)));
+    if (page.length < pageSize) break;
+  }
+
+  return ids;
+}
