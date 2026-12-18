@@ -72,6 +72,15 @@ export function ClockIcon({ className = "h-6 w-6" }: P) {
   );
 }
 
+export function UserIcon({ className = "h-6 w-6" }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M5 21a7 7 0 0 1 14 0" />
+    </svg>
+  );
+}
+
 export function CartIcon({ className = "h-6 w-6" }: P) {
   return (
     <svg {...base} className={className}>

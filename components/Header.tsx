@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CartIconLink } from "./CartProvider";
+import { UserIcon } from "./Icons";
 import LangSwitch from "./LangSwitch";
 import SearchAutocomplete from "./SearchAutocomplete";
 import T from "./T";
@@ -92,6 +93,14 @@ export default function Header({
           <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0 lg:justify-self-end">
             <LangSwitch />
             <CartIconLink />
+            <Link
+              href="/admin/login"
+              aria-label={pick(lang, "Admin login", "प्रशासक लॉगिन")}
+              title={pick(lang, "Admin login", "प्रशासक लॉगिन")}
+              className="rounded-full p-2 text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <UserIcon className="size-6" />
+            </Link>
           </div>
         </div>
       </div>

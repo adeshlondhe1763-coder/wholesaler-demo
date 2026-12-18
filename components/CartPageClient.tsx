@@ -1186,6 +1186,12 @@ export default function CartPageClient({ whatsappNumber, showPrices }: Props) {
           )}
 
           <div className="px-4 pb-4">
+            <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+              <T
+                en="Please note: We do not accept returns."
+                mr="कृपया नोंद घ्या: खरेदी केलेल्या वस्तू परत स्वीकारल्या जात नाहीत."
+              />
+            </p>
             <button
               type="button"
               onClick={handleSendClick}
